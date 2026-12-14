@@ -5,15 +5,15 @@
 %[text] ```matlabCodeExample
 %[text] addpath('/path/to/fractalnoise/toolbox');
 %[text] ```
-%[text] Everything below runs with nothing else on path. Two of the functions (`shapeNoise`, `estimateIRASA`) have **optional** extra features that need extra MathWorks toolboxes or FieldTrip -- covered at the end of this document -- but none of that is required for normal use.
-%[text] ## 1. Generate: `noiseXu`
+%[text] Everything below runs with nothing else on path. `estimateIRASA` and `checkSpectralKnee` need Signal Processing Toolbox; the rest is base MATLAB. Two of the functions (`shapeNoise`, `estimateIRASA`) have **optional** extra features that need extra MathWorks toolboxes or FieldTrip -- covered at the end of this document -- but none of that is required for normal use.
+%[text] ## Generate: `noiseXu`
 %[text] Generates 1/f^alpha noise via Xu's (2019) fractional-differencing method. Four arguments: length, spectral exponent alpha, target amplitude (standard deviation), sampling rate.
 rng(1);
 n = noiseXu(2000, 2.0, 1.5, 60);
 fprintf("Generated %d samples, std=%.3f (target 1.5)\n", numel(n), std(n));
 %%
 %[text] alpha=0 is white noise, alpha=1 is pink, alpha=2 is Brownian/red, alpha=3 is black. Non-integer and negative values are also valid -- see `noiseXu`'s docstring for the full verified range.
-%[text] ## 2. Estimate: `estimateIRASA`
+%[text] ## Estimate: `estimateIRASA`
 %[text] Recovers alpha (and a noise-magnitude estimate) from a time series via IRASA, which sets rhythmic peaks aside and fits the scale-free background. With the default settings the band must satisfy `fHigh < fs/3.8`. Takes the signal, sampling rate, and a frequency band to fit over.
 [alphaEst, sigmaEst] = estimateIRASA(n, 60, 1.0, 15.0);
 fprintf("Recovered alpha=%.3f (target 2.0)\n", alphaEst);
@@ -35,7 +35,7 @@ end
 fprintf("Whittle alpha=%.3f (differencing order %d)\n", alphaW, kUsed);
 %%
 %[text] To keep IRASA's peak removal at steep alpha, pass that order on: `estimateIRASA(n, 60, 1.0, 15.0, Prewhiten=kUsed)`.
-%[text] ## 3. Shape: `shapeNoise`
+%[text] ## Shape: `shapeNoise`
 %[text] Builds a random-phase surrogate of an **empirical** residual -- data with the residual's spectrum and derivative noise, but not its realisation. A Fourier surrogate of a whole record whose ends do not meet spreads the end jump over every frequency, so `shapeNoise` first finds the longest segment whose ends meet, randomises the phases of that segment, and keeps a draw only if its exponent is within 0.3 of the target (`[]`: the segment's own). The surrogate therefore has `info.L` samples, not `numel(myResidual)`.
 myResidual = cumsum(randn(500, 1));
 myResidual = myResidual - mean(myResidual);
@@ -65,16 +65,22 @@ end
 S = summariseShapeNoiseBatch(infos);
 fprintf("%d of %d accepted; median tries %g; decision: %s\n", S.nAccepted, S.nChannels, S.triesMedian, S.decision);
 %%
-%[text] ## 4. Diagnose: `checkSpectralKnee`
+%[text] ## Diagnose: `checkSpectralKnee`
 %[text] Tests whether a residual's spectrum is better explained by a Lorentzian (kneed) model than a plain power law -- relevant because IRASA-based alpha estimates (like `estimateIRASA` above) assume a scale-free, non-kneed spectrum.
 result = checkSpectralKnee(myResidual, 100);
 fprintf("Verdict: %s (deltaAIC=%.2f, knee at %.3f Hz, in fit band: %d)\n", ...
     result.verdict, result.deltaAIC, result.kneeHz, result.kneeInBand);
 %%
 %[text] See `examples/KneeCheckWorkedExample.m` for this diagnostic against synthetic spectra with a known knee: below the fitting band, inside it, and absent.
+%[text] ## Convert: `convertScalingExponent`
+%[text] Papers report the same property as alpha, the Hurst exponent H, the long-memory parameter d, the DFA exponent or a fractal dimension D. `convertScalingExponent` translates between them. H and D need to be told whether the series is a noise (`"fGn"`) or a random walk (`"fBm"`), because the same H means a different alpha in each.
+alphaFromDFA = convertScalingExponent(0.9, "DFA", "alpha");
+alphaFromH = convertScalingExponent(0.72, "H", "alpha", Class="fGn");
+fprintf("DFA 0.90 is alpha %.2f; H 0.72 of a stationary noise is alpha %.2f\n", alphaFromDFA, alphaFromH);
+%%
 %[text] ## Optional toolbox dependencies
 %[text] Two functions have optional features that degrade **visibly**, not silently, when the underlying toolbox isn't installed: requesting the feature without the dependency returns a clearly-flagged unavailable result and a warning, never a silent fallback or an outright crash.
-%[text] - `shapeNoise(..., Method="legacy", PhaseSource="pinknoise")` needs MATLAB's built-in  `pinknoise` function (Signal Processing Toolbox).
+%[text] - `shapeNoise(..., Method="legacy", PhaseSource="pinknoise")` needs the `pinknoise` function (Audio Toolbox).
 %[text] - `shapeNoise(..., Method="legacy", PhaseSource="dsp")` needs `dsp.ColoredNoise` (DSP System Toolbox).
 %[text] - `estimateIRASA(..., CompareFieldTrip=true)` needs FieldTrip ([https://www.fieldtriptoolbox.org](https://www.fieldtriptoolbox.org)) on the path, specifically  `ft_defaults` having been run. \
 %[text] None of the core functions' default behaviour needs any of these.

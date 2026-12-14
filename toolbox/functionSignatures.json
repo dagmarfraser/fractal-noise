@@ -6,6 +6,7 @@
         "inputs":
         [
             {"name":"infos", "kind":"required", "type":[["cell"], ["struct"]]},
+            {"name":"Margin", "kind":"namevalue", "type":["numeric", "scalar", ">0", "<1"]},
             {"name":"Standard", "kind":"namevalue", "type":["numeric", "scalar", ">0", "<1"]},
             {"name":"Level", "kind":"namevalue", "type":["numeric", "scalar", ">0", "<1"]},
             {"name":"MinChannels", "kind":"namevalue", "type":["numeric", "positive", "integer", "scalar"]}
@@ -129,6 +130,7 @@
             {"name":"MinLength", "kind":"namevalue", "type":["numeric", "integer", "scalar", ">=5"]},
             {"name":"AlphaBand", "kind":"namevalue", "type":[["numeric", "numel=2"], ["choices={'kinematic'}"]]},
             {"name":"CheckUncovered", "kind":"namevalue", "type":["logical", "scalar"]},
+            {"name":"PeakCheck", "kind":"namevalue", "type":["logical", "scalar"]},
             {"name":"PhaseSource", "kind":"namevalue", "type":[["choices={'xu','white','pinknoise','dsp'}"], "function_handle"]}
         ],
         "outputs":
@@ -175,7 +177,7 @@
         ],
         "outputs":
         [
-            {"name":"y", "type":["numeric"]}
+            {"name":"y", "type":["double"]}
         ]
     },
 
@@ -190,7 +192,9 @@
             {"name":"K", "kind":"namevalue", "type":["numeric", "integer", "scalar", ">=0"]},
             {"name":"DFAOrder", "kind":"namevalue", "type":["numeric", "integer", "scalar", ">=1"]},
             {"name":"MaxK", "kind":"namevalue", "type":["numeric", "integer", "scalar", ">=0"]},
-            {"name":"AlphaBounds", "kind":"namevalue", "type":["numeric", "vector", "numel=2"]}
+            {"name":"AlphaBounds", "kind":"namevalue", "type":["numeric", "vector", "numel=2"]},
+            {"name":"PeakCheck", "kind":"namevalue", "type":["logical", "scalar"]},
+            {"name":"PeakFalseAlarm", "kind":"namevalue", "type":["numeric", "scalar", ">0", "<1"]}
         ],
         "outputs":
         [

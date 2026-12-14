@@ -24,7 +24,7 @@ function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA(x,
 %   fLow  - Lower bound of the log-log fitting band, Hz
 %   fHigh - Upper bound of the log-log fitting band, Hz
 %   Hset  - Name-value. Resampling ratio set for the IRASA median.
-%           Default 1.1:0.05:1.9 (matches source default).
+%           Default 1.1:0.05:1.9.
 %   CompareFieldTrip - Name-value logical, default false. If true, also
 %           runs FieldTrip's ft_freqanalysis(method='irasa') on the same
 %           signal and band for comparison, returned in ftInfo.
@@ -398,7 +398,7 @@ sigmaEst = sqrt(max(noiseVar, 0));
 end
 
 function [p, f] = psdLocal(x, fsLocal, psdMethod, nOrig)
-%PSDLOCAL PSD of one (possibly resampled) series. pmtm path is the source call.
+%PSDLOCAL PSD of one (possibly resampled) series.
 if psdMethod == "pmtm"
     [p, f] = pmtm(x, 4, [], fsLocal);
 else

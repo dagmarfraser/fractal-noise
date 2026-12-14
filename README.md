@@ -3,7 +3,16 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24447648.svg)](https://doi.org/10.5281/zenodo.24447648)
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=dagmarfraser/fractal-noise&file=toolbox/doc/GettingStarted.m)
 
-**Make, match and measure 1/f^alpha noise in MATLAB, including the steep spectra (alpha 3-7) that movement and other behavioural signals have and that most tools were never checked on.**
+**Make, measure, illuminate and replicate 1/f^alpha noise in MATLAB, from the violet shallows of alpha -2 to the dizzy depths of alpha 7.**
+
+The noise in real movement is often far steeper than the pink and brown noise most tools are built for. This toolbox:
+
+- **makes** noise with the slope you ask for (alpha -2 to 7);
+- **measures** how steep your noise is (checked on exact references from alpha -1.5 to 9.5);
+- **illuminates** what else is in the spectrum: rhythms, harmonics, and a knee where the power law bends;
+- **replicates** the noise in your own recordings, as random surrogates with the same spectrum.
+
+When it can't give you a sound answer, it is built to say so.
 
 Use it when you need to:
 
@@ -15,11 +24,11 @@ Use it when you need to:
 4. **Check whether a spectrum is really a power law** or bends at a knee.
    `r = checkSpectralKnee(x, 240);`
 
-Typical users: movement science and motor control, psychophysics, physiology, and anyone who needs coloured noise outside the white-to-brown range (alpha 0-2) that built-in MATLAB generators cover.
+Typical users: movement science and motor control, psychophysics, physiology, and anyone who needs noise steeper than brown (alpha 2), where most of MATLAB's own generators stop.
 
 MIT licence. Base MATLAB for the generator, the surrogate and the Whittle estimator; Signal Processing Toolbox for the other two. Current release: see [CHANGELOG.md](CHANGELOG.md). Also on MATLAB File Exchange (184251). To cite the software, use the Zenodo DOI [10.5281/zenodo.24447648](https://doi.org/10.5281/zenodo.24447648) (all versions), or [10.5281/zenodo.24447649](https://doi.org/10.5281/zenodo.24447649) for v2.0.0.
 
-> **v2.0.0.** Two fixes: `estimateIRASA` did not remove oscillatory peaks up to v1.2.0, so its exponent was a plain spectral slope; and `shapeNoise` gave a shallow surrogate about one time in five at alpha 3.5-4.5, so it now builds its surrogate from an end-matched segment of the residual (shorter than the input). Both old behaviours stay available by name. New: `harmonicTemplate` and `harmonicContent` remove and diagnose the periodic part of a record, `shapeNoiseWrapper` and `cetNoiseWrapper` do the whole path in one call, and `summariseShapeNoiseBatch` reports acceptance across many surrogates. Also changed: `shapeNoise` needs at least 120 samples by default and warns when no `AlphaBand` is given, and the wrappers require K. See [Upgrading from 1.x](#upgrading-from-1x).
+> **Coming from 1.x?** v2.0.0 fixed `estimateIRASA` and `shapeNoise`, so their results can differ. See [Upgrading from 1.x](#upgrading-from-1x).
 
 ## Quick start
 
@@ -78,7 +87,7 @@ Steps 3 and 5 in one call: `[sur, info] = shapeNoiseWrapper(pos, fs, F0=1.2, K=K
 | Function | What it does | Needs |
 |---|---|---|
 | `noiseXu` | Generates 1/f^alpha noise by fractional differencing (Xu 2019), alpha from -2 to 7 | Base MATLAB |
-| `shapeNoise` | Surrogate of a measured signal: random phases on the amplitude spectrum of its longest end-matched segment, kept only if its exponent matches | Base MATLAB (`Method="legacy"` carriers `"pinknoise"`/`"dsp"` need Signal Processing / DSP System Toolbox) |
+| `shapeNoise` | Surrogate of a measured signal: random phases on the amplitude spectrum of its longest end-matched segment, kept only if its exponent matches | Base MATLAB (`Method="legacy"` carriers `"pinknoise"`/`"dsp"` need Audio Toolbox / DSP System Toolbox) |
 | `harmonicTemplate` | Windowed harmonic-regression template: removes the periodic part of a record (f0 given or estimated, K harmonics, window in cycles) and returns the residual `shapeNoise` takes; K and the window are yours to choose | Base MATLAB |
 | `harmonicContent` | Diagnostic: how many harmonics of f0 stand above the noise between them (content rule); a count to look at, not a selector of record | Base MATLAB |
 | `summariseShapeNoiseBatch` | Acceptance share and tries across many `shapeNoise` calls; warns when acceptance is significantly below 95% | Base MATLAB |
@@ -92,7 +101,7 @@ Optional features (FieldTrip, `dsp.ColoredNoise`, `pinknoise` carriers) degrade 
 
 ## Choosing K for your data
 
-`shapeNoiseWrapper` (whenever it strips a template) and `cetNoiseWrapper` need K, the number of harmonics of f0 to remove. There is no default: a missing K is an error (`shapeNoiseWrapper:KRequired`, `cetNoiseWrapper:KRequired`). Too few harmonics leave movement in the "noise"; too many carve notches into the noise. `harmonicContent` is the per-record diagnostic for this choice. It is not a selector of record; an information-criterion selector is planned for v2.1.0.
+`shapeNoiseWrapper` (whenever it strips a template) and `cetNoiseWrapper` need K, the number of harmonics of f0 to remove. There is no default: a missing K is an error (`shapeNoiseWrapper:KRequired`, `cetNoiseWrapper:KRequired`). Too few harmonics leave movement in the "noise"; too many carve notches into the noise. `harmonicContent` is the per-record diagnostic for this choice. It is not a selector of record.
 
 1. **Know f0.** Give it if you know it, or let `harmonicContent` estimate it from a band (`F0Band=[fLow fHigh]`).
 2. **Look at the harmonics.** `[Kc, info] = harmonicContent(x, fs, f0)`. `info.ratio(k)` is harmonic k's amplitude over the noise just beside it; Kc is the last harmonic, counting up from 1, at or above `Cut` (2). If `info.noHarmonic` is true, not even the fundamental stands out: Kc is 1 only by the floor, and you may not need a template at all.
@@ -130,7 +139,6 @@ H = convertScalingExponent(alphaCET, "alpha", "H", Class="fGn");   % 0.70
 - **`estimateWhittleAlpha`** differences the series k times (k from a DFA-3 pre-estimate), so low-frequency power cannot leak into the fitting band, then fits a local Whittle likelihood over your band. On exact reference series it is within 0.08 of the in-band slope for alpha -1.5 to 9.5, and it errors rather than return a number at its search bounds (`validation/rangeEvidence_v002.md`).
 - **`estimateIRASA`** resamples the signal by a set of factors so that rhythmic peaks move while the scale-free background stays put, then takes the median. Its spectra are whole-record multitaper estimates, which leak at steep alpha: without `Prewhiten`, noise that has no low-frequency break can read several units wrong. `Prewhiten=k` removes that. The fitting band must satisfy `fHigh*max(Hset) < fs/2` (with the default `Hset`, `fHigh < fs/3.8`).
 
-
 ### Choosing the band
 
 `estimateWhittleAlpha` assumes a power law near zero frequency, so keep the upper band edge below about 25% of Nyquist. Measured biases in alpha (50 series per cell; exact references, ARFIMA and noiseXu):
@@ -140,6 +148,9 @@ H = convertScalingExponent(alphaCET, "alpha", "H", Class="fGn");   % 0.70
 - At fs 240 the band 1-20 Hz (17% of Nyquist) kept biases within 0.07.
 
 The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz, validated at fs 240; below fs 160 Hz it reaches past 25% of Nyquist, so pass a lower `AlphaBand` there.
+
+**Check what your recording device does.** A tablet, its driver or the recording software may smooth the signal before you see it. Smoothing inside or near the band makes the noise look steeper, and the peak check does not see it, because it looks for narrow peaks. Plot the spectrum of the residual up to fs/2, take the median over many recordings, and look for regularly spaced dips: a moving average of n samples has its zeros at multiples of fs/n. `validation/tabletSmoothing` is a worked example on two published tablet datasets.
+
 ## What `noiseXu` generates (read this before using alpha > 2)
 
 `noiseXu` implements Xu's generalized Gauss-Markov recursion, x = (1 - Phi*B)^(-alpha/2) w, with Phi = 0.99 by default.
@@ -156,7 +167,7 @@ The break makes spectral estimators look better on default `noiseXu` output than
 | | Method | Alpha range | Requires |
 |---|---|---|---|
 | `randn` | White noise | 0 | Base MATLAB |
-| `pinknoise` | Pink noise | 1 | Signal Processing Toolbox |
+| `pinknoise` | Pink noise | 1 | Audio Toolbox |
 | `dsp.ColoredNoise` | Kasdin (1995) filter recursion | [-2, 2] | DSP System Toolbox |
 | `fractalcoef` | Kasdin (1995), raw filter coefficients | (0, 2) | Sensor Fusion and Tracking Toolbox |
 | `wfbm` | Fractional Brownian motion | (1, 3) | Wavelet Toolbox |
@@ -168,7 +179,7 @@ The break makes spectral estimators look better on default `noiseXu` output than
 - `sigmaEst` is smaller than before, because the valid range now stops below `fs/(2*max(Hset))`.
 - Bands that reach above `fs/(2*max(Hset))` now raise an error.
 - To reproduce a 1.x result exactly, pass `Resampling="legacy"`. It warns on every call.
-- `shapeNoise` builds a different surrogate. It finds the longest length L at which each channel has a segment whose ends meet (the wrap-around step and slopes are no larger than the largest step expected among the segment's own steps; the 1% energy budget and the fixed tolerance of the v2.0.0 drafts are options), puts uniformly random phases on that segment's amplitude spectrum, and redraws until the exponent is within 0.3 of the target. Before, 1-27% of surrogates at alpha 3-6 came out more than 0.5 shallower than the signal they were built from, because a Fourier surrogate of a record whose ends do not meet spreads the end jump across all frequencies.
+- `shapeNoise` builds a different surrogate. It finds the longest length L at which each channel has a segment whose ends meet (the wrap-around step and slopes are no larger than the largest step expected among the segment's own steps; `SegmentRule` offers two other rules), puts uniformly random phases on that segment's amplitude spectrum, and redraws until the exponent is within 0.3 of the target. Before, 1-27% of surrogates at alpha 3-6 came out more than 0.5 shallower than the signal they were built from, because a Fourier surrogate of a record whose ends do not meet spreads the end jump across all frequencies.
 - The output has L rows, not `numel(resid)`. Add it to something of length L.
 - A second output, `info`, gives the segment (`i0`, `i1`, `L`, `Lfrac`), the target and achieved exponent, and the draw count. A channel with no accepted draw comes back as NaN with a warning.
 - Steep records may have no segment whose ends meet; `shapeNoise` then errors rather than return something else. On exact references with no low-frequency break, at most 1.3% of series fail for alpha -0.75 to 2.5, 25-51% from 2.95 to 4, and 96-100% from 4.95 (see RANGE in the `shapeNoise` help and `validation/rangeEvidence_v002.md`).
@@ -195,7 +206,7 @@ Requires MATLAB R2025a or later for the documentation (plain-text Live Code form
 - `toolbox/doc/GettingStarted.m`: a short tour of every function.
 - `toolbox/doc/WhyHomebrewIRASA.m`: what `estimateIRASA` does, the v2.0.0 fix, and what has been checked.
 - `toolbox/examples/CompareFftnoiseVsShapedXu.m`: why Fourier phase randomisation of a whole record (`fftnoise`) fails to keep a steep spectrum, and how `shapeNoise` avoids it.
-- `toolbox/examples/CompareNoiseGenerators.m`: `noiseXu` beside the built-in generators.
+- `toolbox/examples/CompareNoiseGenerators.m`: `noiseXu`, the end-matched `shapeNoise` and its 1.x construction side by side, and when to use which.
 - `toolbox/examples/KneeCheckWorkedExample.m`: `checkSpectralKnee` against synthetic spectra with a known knee.
 
 ## Testing
@@ -209,7 +220,7 @@ Tests cover known-alpha recovery, peak removal, surrogate fidelity at steep alph
 
 ## Validation
 
-`validation/` holds the scripts behind the accuracy statements above: exact reference series (k-fold integrated Davies-Harte fGn, alpha up to 7, analytic spectra) and an estimator calibration in MATLAB, Python and R. Large run outputs are not in git.
+`validation/` holds the scripts behind the accuracy statements above: exact reference series (k-fold integrated Davies-Harte fGn, alpha up to 7, analytic spectra) and an estimator calibration in MATLAB, Python and R. Large run outputs are not in git. [`validation/tabletSmoothing`](validation/tabletSmoothing/README.md) uses the toolbox to look for a smoothing filter in two published tablet datasets, with simulated recordings and a temperature series as checks.
 
 ## Credits
 
@@ -221,7 +232,7 @@ The bundled example series is the Hadley Centre Central England Temperature (Had
 - `checkSpectralKnee`: Preston, M., Smith, S., & Voytek, B. (2026). *Nature Human Behaviour*.
 - `external/fftnoise/fftnoise.m`: (c) Aslak Grinsted 2011, BSD 2-clause, bundled unmodified.
 
-The functions were first written for a kinematics project ([velocity-curvature-power-law-simulation](https://github.com/dagmarfraser/velocity-curvature-power-law-simulation)); each docstring names its source file. The toolbox has no dependency on it.
+The functions were first written for a kinematics project ([velocity-curvature-power-law-simulation](https://github.com/dagmarfraser/velocity-curvature-power-law-simulation)); the v1.0.0 entry in [CHANGELOG.md](CHANGELOG.md) names the source files. The toolbox has no dependency on it.
 
 ## Getting help and contributing
 

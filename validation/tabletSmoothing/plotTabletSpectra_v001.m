@@ -1,5 +1,5 @@
 function [spectra, summary] = plotTabletSpectra_v001(cookFolder, hickmanFolder, pngFile, seed)
-%PLOTTABLETSPECTRA_V001 Noise spectra of two tablet datasets, recorded and surrogate (the figure in the paper).
+%PLOTTABLETSPECTRA_V001 Noise spectra of two tablet datasets, recorded and surrogate.
 %   [spectra, summary] = plotTabletSpectra_v001(cookFolder, hickmanFolder, pngFile, seed)
 %
 %   Whole recordings, K = 1. For every recording that shapeNoiseWrapper accepts on both axes, takes

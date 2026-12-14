@@ -31,7 +31,7 @@ function result = checkSpectralKnee(resid, fs, options)
 %
 % INPUTS:
 %   resid - Residual time series, real column vector. Internally
-%           demeaned before analysis (matches source: sig = x - mean(x)).
+%           demeaned before analysis.
 %   fs    - Sampling rate in Hz.
 %   FitBandLow  - Name-value. Lower bound of the standard (narrow)
 %                 fitting band, Hz. Default 1.0.
@@ -40,7 +40,7 @@ function result = checkSpectralKnee(resid, fs, options)
 %   FitBandHigh - Name-value. Upper bound of both bands, Hz. Default 0,
 %                 meaning auto: 0.95*fs/(2*max(Hset)), so that the range
 %                 IRASA resamples over stays below Nyquist (fs/2.2 with
-%                 Resampling="legacy", as in the source script).
+%                 Resampling="legacy").
 %   Resampling  - Name-value, "irasa" (default) or "legacy", passed to
 %                 estimateIRASA. "legacy" is the pre-2.0.0 spectrum, which
 %                 does not remove oscillatory peaks; it is kept only to

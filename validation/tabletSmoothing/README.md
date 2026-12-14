@@ -1,8 +1,8 @@
 # Tablet smoothing: does the recorded noise carry a filter?
 
-These scripts reproduce the tablet example in the paper from public data. They are validation scripts, not toolbox functions.
+These scripts look for a smoothing filter in the noise of two published tablet datasets. They are validation scripts, not toolbox functions; they use `harmonicTemplate`, `harmonicContent` and `shapeNoiseWrapper` from the toolbox.
 
-Two published datasets of traced ellipses were recorded at 133 Hz on a Wacom Cintiq 22HD. With the ellipse stripped, the noise spectrum dips near 22 and 44 Hz. A moving average of 6 samples has its zeros at 22.2 and 44.3 Hz.
+Two published datasets of traced ellipses were recorded at 133 Hz on a Wacom Cintiq 22HD. With the ellipse stripped (`harmonicTemplate`, K = 1: the tracing frequency only), the noise spectrum dips near 22 and 44 Hz. A moving average of 6 samples has its zeros at 22.2 and 44.3 Hz.
 
 ## Result
 
@@ -12,6 +12,8 @@ Best description of each recording (lowest BIC, both axes):
 |---|---|---|---|---|---|
 | Cook et al., controls | 94 (19) | 4 | **83** | 5 | 2 |
 | Hickman et al., placebo | 129 (29) | 13 | **112** | 0 | 4 |
+
+These are the first five recordings per person with at least 4 laps and 1000 samples in the central part. The figure below needs less and uses every ellipse recording loaded: the same 94, and 359.
 
 The same comparison on simulated recordings with a known filter (200 per row):
 
@@ -28,6 +30,15 @@ The same comparison on simulated recordings with a known filter (200 per row):
 
 So the comparison separates filtered from unfiltered recordings, but one recording is not enough to tell the 6-sample average from the Savitzky-Golay filter. The evidence is the share over a whole dataset: if the filter were Savitzky-Golay, the average would win in about 5 to 10% of recordings, not in 87 to 88%.
 
+## A control with no tablet
+
+Monthly Central England Temperature cannot carry a 6-sample average: each value is the mean of the days inside one month. `checkTemperatureControl_v001` runs the same comparison on it, for the whole series (1659-2025) and three separate centuries.
+
+- As recorded, "no filter" was best in all 16 cases (4 periods, 4 ways of removing the annual cycle).
+- With one of the three filters applied on purpose, the right one was named in all 48 cases.
+
+One trap: in this series the 6-sample zeros fall on periods of 6 and 3 months, which are harmonics 2 and 4 of the annual cycle. Stripping those harmonics with `harmonicTemplate` leaves dips in the same two places with no smoothing at all. The fit was not fooled, but a reader of the plot would be. Subtracting the mean of each calendar month avoids it. The tablet recordings have no such overlap, because only the tracing frequency itself is stripped. Temperature noise is also much less steep than pen noise, so this is a check of the method, not a match for the recordings.
+
 ## Run it
 
 1. Download and unzip `Paper Version_FINAL.zip` (1.4 GB) from https://osf.io/j4ncd and `Study 2.zip` (3.5 GB) from https://osf.io/vwu5t.
@@ -40,9 +51,10 @@ compareTabletFilters_v001(cookFolder, hickmanFolder);                     % the 
 plotTabletSpectra_v001(cookFolder, hickmanFolder, "tabletSpectra.png");   % the figure
 listFilterDips_v001()                                                     % filter theory, no data
 testFitSmoothedSpectrum_v001()                                            % simulated recordings, about 20 minutes
+checkTemperatureControl_v001()                                            % temperature control, about 1 minute, data in the toolbox
 ```
 
-Times are for 10 parallel workers. `compareTabletFilters_v001` stops with an error if its counts differ from `expected/compareTabletFilters_v001.csv`. Needs the Statistics and Machine Learning Toolbox; the Parallel Computing Toolbox is optional.
+Times are for 10 parallel workers. `compareTabletFilters_v001` stops with an error if its counts differ from `expected/compareTabletFilters_v001.csv`. Needs base MATLAB only; the Parallel Computing Toolbox is optional.
 
 ## Limits
 
@@ -57,7 +69,7 @@ Times are for 10 parallel workers. `compareTabletFilters_v001` stops with an err
 
 The recordings belong to their authors, and neither OSF page states a licence, so they are not included here. Please cite the papers:
 
-- Cook et al. (2026), data at https://osf.io/j4ncd
+- Cook et al. (2026), *Scientific Reports*, 16, 9175, https://doi.org/10.1038/s41598-026-37067-z, data at https://osf.io/j4ncd
 - Hickman et al. (2024), *Behavioural Brain Research*, 474, 115213, data at https://osf.io/vwu5t
 
 The idea of finding a smoothing filter from the regular zeros of an averaged spectrum follows Cannon (1976), *IEEE Transactions on Acoustics, Speech, and Signal Processing*, 24(1), 58-63, https://doi.org/10.1109/TASSP.1976.1162770.

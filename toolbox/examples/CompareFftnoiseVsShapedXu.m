@@ -2,12 +2,12 @@
 %[text] Phase-randomised surrogates ([fftnoise](https://www.mathworks.com/matlabcentral/fileexchange/32104-fftnoise-generate-noise-with-a-given-power-spectrum), Grinsted, 2011) preserve a signal's amplitude spectrum exactly -- in theory. In practice the FFT treats the record as periodic: when a steep series' ends do not meet, the end jump is a step, and its f^-2 leakage dominates the amplitude spectrum above the lowest bins. Random phases turn that leakage into real f^-2 noise, and the surrogate's *recovered* alpha collapses toward 2-3 once the target exceeds roughly alpha=3 (Schreiber \& Schmitz, 2000).
 %[text] `shapeNoise` (default, end-matched) removes the cause rather than the symptom. It randomises the phases of the longest segment whose ends meet (its wrap-around step and slopes no larger than the largest step expected among the segment's own steps), then keeps a draw only if its exponent is within 0.3 of the segment's. The phases are just as random as fftnoise's; the difference is the segment.
 %[text] ## Why check with more than one estimator
-%[text] A single spectral-exponent estimator agreeing with itself is not independent confirmation. This project checks with three deliberately different mechanisms:
+%[text] A single spectral-exponent estimator agreeing with itself is not independent confirmation. This example compares three that differ in one step at a time:
 %[text] - **HB** -- `estimateIRASA`'s own homebrew IRASA (resampling-median on pmtm PSDs, Wen \& Liu, 2016)
 %[text] - **FT** -- FieldTrip's independent IRASA implementation (`CompareFieldTrip=true`), a different PSD estimator (Hanning-windowed FFT) but the *same* resampling-median mechanism as HB
-%[text] - **PM** -- a direct pmtm log-log slope fit with *no* resampling step at all (`ComparePMTM=true`), the one genuinely independent check, since it shares neither PSD estimator nor resampling mechanism with the other two where it matters
+%[text] - **PM** -- a direct pmtm log-log slope fit with *no* resampling step at all (`ComparePMTM=true`): the same spectrum as HB without the resampling median, so a difference between the two comes from that step
 %[text] Brookshire (2022, *Nature Human Behaviour*) makes the general case that naive single-method aperiodic/spectral characterisation is exactly where false confidence creeps in. That risk is highest here: this comparison runs well outside the range MATLAB's own `dsp.ColoredNoise` supports (InverseFrequencyPower in [-2, 2]) -- the whole point of `noiseXu` existing in the first place.
-%[text] Before v2.0.0 the first of these was not a separate check: `estimateIRASA` did not relocate peaks, so HB was in effect PM (see `doc/WhyHomebrewIRASA.m`). From v2.0.0 the three are distinct.
+%[text] Before v2.0.0 the first of these was not a separate check: `estimateIRASA` did not relocate peaks, so HB was in effect PM (see `doc/WhyHomebrewIRASA.m`). From v2.0.0 HB removes peaks and PM does not.
 %[text] All three are whole-record spectral fits and leak at steep alpha. A fourth column, **W**, is `estimateWhittleAlpha`, which differences the series before fitting and is the one to read for the exponent itself.
 %[text] ## Setup
 addpath(fullfile(fileparts(mfilename("fullpath")), "..", "external", "fftnoise"));
@@ -40,7 +40,7 @@ for ai = 1:numel(targetAlphas)
         try, alphaRefW(ai, r) = estimateWhittleAlpha(reference, fs, fLow, fHigh); catch err, nWhittleFail = nWhittleFail + 1; lastWhittleMsg = string(err.message); end
 
         fftnoiseSurrogate = fftnoise(fft(reference), 1);
-        [shapedXuSurrogate, info] = shapeNoise(reference, fs, []);   % end-matched (variable name kept from 1.x)
+        [shapedXuSurrogate, info] = shapeNoise(reference, fs, [], AlphaBand=[fLow fHigh]);   % end-matched (variable name kept from 1.x)
         Lfrac(ai, r) = info.Lfrac;
 
         [aHB, ~, ~, ~, ftInfo, pmInfo] = estimateIRASA(fftnoiseSurrogate, fs, fLow, fHigh, ...
@@ -95,7 +95,7 @@ hold off;
 %[text] ## Takeaways
 %[text] - Above alpha~3, fftnoise is not a reliable surrogate for red/black biological noise regardless of which estimator checks it.
 %[text] - `shapeNoise` (end-matched) is the substitute in that regime. The 1.x construction (`Method="legacy"`, *shaped_xu*: the whole record's magnitude on a `noiseXu` phase carrier) held the median but left about one surrogate in five more than 0.5 shallow between alpha 3.5 and 4.5; see the `shapeNoise` help.
-%[text] - Checking with `CompareFieldTrip` alone would not have been enough here, since FT shares HB's resampling-median mechanism; `ComparePMTM` is the estimator that is actually independent of that shared step.
+%[text] - Checking with `CompareFieldTrip` alone would not have been enough here, since FT shares HB's resampling-median step; `ComparePMTM` leaves that step out. None of the three is free of leakage at steep alpha, which is why W is there.
 %[text] - The cause is the same in every case: an FFT treats the record as periodic, and a steep series whose ends do not meet leaks as f^-2. Differencing before the fit (W, `estimateIRASA`'s `Prewhiten`) removes it from an estimate; choosing a segment whose ends meet removes it from a surrogate.
 %[text] ## References
 %[text] Schreiber, T., \& Schmitz, A. (2000). Surrogate time series. *Physica D*, 142(3-4), 346-382.

@@ -1,6 +1,21 @@
 # Changelog
 
-`fractalnoise` follows semantic versioning.
+`fractalnoise` follows semantic versioning. Scripts in `validation/` carry their own number (`_v001`, `_v002`, ...): a changed script gets a new
+file, so that a result can always be traced to the script that made it.
+
+## Unreleased
+
+No change to what any function computes.
+
+- New `validation/tabletSmoothing`: looks for a smoothing filter in the noise of two published tablet datasets (133 Hz), with simulated recordings and
+  the bundled temperature series as checks. Validation scripts, not toolbox functions. The README section "Choosing the band" now says to check what the
+  recording device does.
+- Corrected: `pinknoise` is in Audio Toolbox, not Signal Processing Toolbox (README, guide and the `shapeNoise:PinknoiseUnavailable` message).
+- Corrected: `WhyHomebrewIRASA` still said the bias of `estimateIRASA` had not been re-measured since the v2.0.0 fix. It was, on 2026-11-21; the page now
+  gives the result. `CompareFftnoiseVsShapedXu` called the direct multitaper slope a "genuinely independent" check, which the `estimateIRASA` help denies.
+- Tab completion (`functionSignatures.json`) now offers `PeakCheck`, `PeakFalseAlarm` and `Margin`.
+- `GettingStarted` now covers `convertScalingExponent`; the two comparison examples pass `AlphaBand`, so they no longer warn about the default band.
+- Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 
 ## v2.0.0 -- 2026-11-22
 
