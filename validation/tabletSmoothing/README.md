@@ -1,0 +1,63 @@
+# Tablet smoothing: does the recorded noise carry a filter?
+
+These scripts reproduce the tablet example in the paper from public data. They are validation scripts, not toolbox functions.
+
+Two published datasets of traced ellipses were recorded at 133 Hz on a Wacom Cintiq 22HD. With the ellipse stripped, the noise spectrum dips near 22 and 44 Hz. A moving average of 6 samples has its zeros at 22.2 and 44.3 Hz.
+
+## Result
+
+Best description of each recording (lowest BIC, both axes):
+
+| Dataset | Recordings (people) | No filter | 6-sample average | Same average twice | Savitzky-Golay, order 2, 11 samples |
+|---|---|---|---|---|---|
+| Cook et al., controls | 94 (19) | 4 | **83** | 5 | 2 |
+| Hickman et al., placebo | 129 (29) | 13 | **112** | 0 | 4 |
+
+The same comparison on simulated recordings with a known filter (200 per row):
+
+| True filter | Broad bump at 8 Hz | No filter | 6-sample average | Same average twice | Savitzky-Golay |
+|---|---|---|---|---|---|
+| None | no | **100%** | 0 | 0 | 0 |
+| 6-sample average | no | 0 | **76.5%** | 0 | 23.5% |
+| Same average twice | no | 0 | 1.5% | **98.5%** | 0 |
+| Savitzky-Golay | no | 0 | 10% | 0.5% | **89.5%** |
+| None | yes | **100%** | 0 | 0 | 0 |
+| 6-sample average | yes | 0 | **55.5%** | 3.5% | 41% |
+| Same average twice | yes | 0 | 0.5% | **99.5%** | 0 |
+| Savitzky-Golay | yes | 0 | 4.5% | 2% | **93.5%** |
+
+So the comparison separates filtered from unfiltered recordings, but one recording is not enough to tell the 6-sample average from the Savitzky-Golay filter. The evidence is the share over a whole dataset: if the filter were Savitzky-Golay, the average would win in about 5 to 10% of recordings, not in 87 to 88%.
+
+## Run it
+
+1. Download and unzip `Paper Version_FINAL.zip` (1.4 GB) from https://osf.io/j4ncd and `Study 2.zip` (3.5 GB) from https://osf.io/vwu5t.
+2. In MATLAB, from this folder:
+
+```matlab
+cookFolder = "path/to/Paper Version_FINAL";
+hickmanFolder = "path/to/Study 2";
+compareTabletFilters_v001(cookFolder, hickmanFolder);                     % the counts, about 4 minutes
+plotTabletSpectra_v001(cookFolder, hickmanFolder, "tabletSpectra.png");   % the figure
+listFilterDips_v001()                                                     % filter theory, no data
+testFitSmoothedSpectrum_v001()                                            % simulated recordings, about 20 minutes
+```
+
+Times are for 10 parallel workers. `compareTabletFilters_v001` stops with an error if its counts differ from `expected/compareTabletFilters_v001.csv`. Needs the Statistics and Machine Learning Toolbox; the Parallel Computing Toolbox is optional.
+
+## Limits
+
+- The evidence is indirect. Another filter with dips near 22 and 44 Hz is not excluded, and nothing here says whether the tablet or its driver does the smoothing.
+- It concerns this tablet in these two setups, not Wacom tablets in general.
+- The fit compares filters. Do not use its slopes as estimates.
+- The surrogate in the figure has the spectrum of its source segment by construction. Their agreement shows what the method does; it is not evidence about the data.
+- `shapeNoiseWrapper` draws at random, so the number of recordings in the figure depends a little on the seed: 93 or 94 of 94, and 333 to 339 of 359, over six seeds. The counts in the first table involve no random draws.
+- The simulation is simpler than real recordings: it never gave "no filter" for a filtered recording, while 13 of the 129 placebo recordings were best described that way.
+
+## Data
+
+The recordings belong to their authors, and neither OSF page states a licence, so they are not included here. Please cite the papers:
+
+- Cook et al. (2026), data at https://osf.io/j4ncd
+- Hickman et al. (2024), *Behavioural Brain Research*, 474, 115213, data at https://osf.io/vwu5t
+
+The idea of finding a smoothing filter from the regular zeros of an averaged spectrum follows Cannon (1976), *IEEE Transactions on Acoustics, Speech, and Signal Processing*, 24(1), 58-63, https://doi.org/10.1109/TASSP.1976.1162770.
