@@ -79,7 +79,7 @@ alphaFromH = convertScalingExponent(0.72, "H", "alpha", Class="fGn");
 fprintf("DFA 0.90 is alpha %.2f; H 0.72 of a stationary noise is alpha %.2f\n", alphaFromDFA, alphaFromH);
 %%
 %[text] ## Optional toolbox dependencies
-%[text] Two functions have optional features that degrade **visibly**, not silently, when the underlying toolbox isn't installed: requesting the feature without the dependency returns a clearly-flagged unavailable result and a warning, never a silent fallback or an outright crash.
+%[text] Two functions have optional features that need something extra. Nothing is substituted silently when it is missing: the two `shapeNoise` carriers raise an error, and the FieldTrip comparison returns a result flagged as unavailable, with a warning.
 %[text] - `shapeNoise(..., Method="legacy", PhaseSource="pinknoise")` needs the `pinknoise` function (Audio Toolbox).
 %[text] - `shapeNoise(..., Method="legacy", PhaseSource="dsp")` needs `dsp.ColoredNoise` (DSP System Toolbox).
 %[text] - `estimateIRASA(..., CompareFieldTrip=true)` needs FieldTrip ([https://www.fieldtriptoolbox.org](https://www.fieldtriptoolbox.org)) on the path, specifically  `ft_defaults` having been run. \

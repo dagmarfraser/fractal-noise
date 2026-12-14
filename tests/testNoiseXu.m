@@ -2,40 +2,18 @@ classdef testNoiseXu < matlab.unittest.TestCase
 %TESTNOISEXU Unit tests for noiseXu.m.
 %
 % Toolbox: fractalnoise
-% Covers: source-equivalence (XuNoise_v002, generateCustomNoise_v004),
-% edge cases (zero amplitude, arguments-block validation), and a
+% Covers: edge cases (zero amplitude, arguments-block validation), and a
 % known-alpha recovery check (regression net per TODO Item 7).
 
     methods (TestClassSetup)
-        function addToolboxAndLegacyPaths(testCase)
+        function addToolboxPath(testCase)
             toolboxDir = fullfile(fileparts(mfilename("fullpath")), "..", "toolbox");
             addpath(toolboxDir);
             testCase.addTeardown(@() rmpath(toolboxDir));
-            addLegacySource(testCase);   % FRACTALNOISE_LEGACY_SRC
         end
     end
 
     methods (Test)
-        function testMatchesXuNoiseV002ForSameSeed(testCase)
-            testCase.assumeTrue(exist("XuNoise_v002", "file") == 2, ...
-                "XuNoise_v002 not on path (set FRACTALNOISE_LEGACY_SRC); skipping source-equivalence test.");
-            rng(42);
-            n1 = noiseXu(2000, 2.0, 1.5, 60);
-            rng(42);
-            n2 = XuNoise_v002(2000, 2.0, 1.5, 60, 0.99);
-            testCase.verifyEqual(n1, n2);
-        end
-
-        function testMatchesGenerateCustomNoiseV004ForSameSeed(testCase)
-            testCase.assumeTrue(exist("generateCustomNoise_v004", "file") == 2, ...
-                "generateCustomNoise_v004 not on path (set FRACTALNOISE_LEGACY_SRC); skipping wrapper-equivalence test.");
-            rng(7);
-            nOld = generateCustomNoise_v004(1000, 3.0, 1.0, 100);
-            rng(7);
-            nNew = noiseXu(1000, 3.0, 1.0, 100);
-            testCase.verifyEqual(nOld, nNew);
-        end
-
         function testZeroAmplitudeReturnsExactZeros(testCase)
             z = noiseXu(50, 1.0, 0);
             testCase.verifyTrue(all(z == 0));

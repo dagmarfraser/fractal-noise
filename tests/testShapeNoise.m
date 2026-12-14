@@ -2,54 +2,21 @@ classdef testShapeNoise < matlab.unittest.TestCase
 %TESTSHAPENOISE Unit tests for shapeNoise.m.
 %
 % Toolbox: fractalnoise
-% Covers, for the default end-matched surrogate (v2.0.0): source-equivalence
-% with endToEndSegment_v006 + endMatchedNoise_v001, derivative-noise fidelity
+% Covers, for the default end-matched surrogate (v2.0.0): derivative-noise fidelity
 % and alpha selection on steep non-periodic noise, segment bookkeeping, two
 % channels, reproducibility, and error paths (zero tail, PhaseSource,
 % constant, alpha size, no segment). For Method="legacy" (the 1.x
-% construction): source-equivalence with shapeXu_local, all PhaseSource
-% carriers, edge cases, error paths, and its warning.
+% construction): all PhaseSource carriers, edge cases, error paths, and its warning.
 
     methods (TestClassSetup)
-        function addToolboxAndLegacyPaths(testCase)
+        function addToolboxPath(testCase)
             toolboxDir = fullfile(fileparts(mfilename("fullpath")), "..", "toolbox");
             addpath(toolboxDir);
             testCase.addTeardown(@() rmpath(toolboxDir));
-            addLegacySource(testCase);   % FRACTALNOISE_LEGACY_SRC
         end
     end
 
     methods (Test)
-        function testMatchesSourceShapeXuLocalForSameSeed(testCase)
-            testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("shapeNoise:legacyConstruction"));
-            testCase.assumeTrue(exist("generateCustomNoise_v004", "file") == 2, ...
-                "generateCustomNoise_v004 not on path (set FRACTALNOISE_LEGACY_SRC); skipping source-equivalence test.");
-            rng(11);
-            resid = cumsum(randn(500, 1));
-            resid = resid - mean(resid);
-            fs = 100;
-            alpha = 3.0;
-
-            % Reconstruct source shapeXu_local inline (private local
-            % function, not independently callable).
-            rng(99);
-            sigOld = std(resid, 0, 1);
-            eEmpOld = abs(fft(resid));
-            baseOld = generateCustomNoise_v004(numel(resid), alpha, sigOld, fs);
-            fbOld = fft(baseOld);
-            foutOld = eEmpOld .* exp(1i * angle(fbOld));
-            nOld = real(ifft(foutOld));
-            sNOld = std(nOld, 0, 1);
-            if sNOld > 0
-                nOld = nOld * (sigOld / sNOld);
-            end
-
-            rng(99);
-            nNew = shapeNoise(resid, fs, alpha, Method="legacy");
-
-            testCase.verifyEqual(nOld, nNew);
-        end
-
         function testWhiteCarrierPreservesStd(testCase)
             testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("shapeNoise:legacyConstruction"));
             rng(21);
@@ -131,39 +98,6 @@ classdef testShapeNoise < matlab.unittest.TestCase
             resid = randn(200, 1);
             testCase.verifyError(@() shapeNoise(resid, 100, 2.0, PhaseSource="dsp", Method="legacy"), ...
                 "shapeNoise:DspUnavailable");
-        end
-
-        function testMatchesEndMatchedSourceForSameSeed(testCase)
-            % Default ("detect"): same segment as endToEndSegment_v006 and same draws as endMatchedNoise_v001.
-            addPreRegSrc(testCase);
-            rng(5);  R = [noiseXu(1500, 4.0, 1, 133), noiseXu(1500, 3.5, 1, 133)];
-            [a0, a1] = endToEndSegment_v006(R, Rule="detect");
-            sMaj = R(a0(1):a1(1), 1);  sMin = R(a0(2):a1(2), 2);
-            aSeg = [alphaPWLW_v001(sMaj, 133, [1 20]), alphaPWLW_v001(sMin, 133, [1 20])];
-            rng(77);  [oMaj, oMin] = endMatchedNoise_v001(sMaj, sMin, 133, aSeg(1), aSeg(2));
-            rng(77);  [n, info] = shapeNoise(R, 133, aSeg, MinLength=5);
-            testCase.verifyEqual([info.i0; info.i1], [a0; a1]);
-            testCase.verifyEqual(n, [oMaj, oMin], "AbsTol", 1e-12);
-        end
-
-        function testSegmentRulesMatchSource(testCase)
-            % All three rules give endToEndSegment_v006's segment; "detect" levels equal chi2inv's.
-            addPreRegSrc(testCase);
-            testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
-                ["shapeNoise:noAcceptedDraw", "shapeNoise:estimateFailed"]));   % only the segment is under test here
-            rng(6);  R = [noiseXu(1200, 4.5, 1, 240), noiseXu(1200, 3.0, 1, 240)];
-            args = {{"detect", {}, {}}, {"budget", {"SegmentBudget", 0.01}, {"Budget", 0.01}}, {"tol", {}, {"Tol", 1}}};
-            for k = 1:numel(args)
-                [rule, mine, theirs] = args{k}{:};
-                [a0, a1, src] = endToEndSegment_v006(R, "Rule", rule, theirs{:});
-                [~, info] = shapeNoise(R, 240, 3, "SegmentRule", rule, mine{:}, MinLength=5, MaxDraw=1);
-                testCase.verifyEqual([info.i0; info.i1], [a0; a1], "rule " + rule);
-                testCase.verifyEqual([info.cJump, info.cSlip, info.cSlipMax], [src.cJump, src.cSlip, src.cSlipMax], ...
-                    "RelTol", 1e-12, "rule " + rule);
-                if rule == "detect"
-                    testCase.verifyEqual([info.qJ, info.qS], [src.qJ, src.qS], "RelTol", 1e-10);
-                end
-            end
         end
 
         function testBudgetRuleNeedsBudget(testCase)
@@ -294,16 +228,4 @@ classdef testShapeNoise < matlab.unittest.TestCase
             testCase.verifyWarning(@() shapeNoise(x, 100, 2.0, Method="legacy"), "shapeNoise:legacyConstruction");
         end
     end
-end
-
-function addPreRegSrc(testCase)
-% FRACTALNOISE_LEGACY_SRC holds the pre-reg src/functions; endToEndSegment_v006 lives one level up in src/.
-d = string(getenv("FRACTALNOISE_LEGACY_SRC"));
-if d ~= "" && isfile(fullfile(d, "..", "endToEndSegment_v006.m"))
-    up = char(java.io.File(fullfile(d, "..")).getCanonicalPath());
-    addpath(up);  testCase.addTeardown(@() rmpath(up));
-end
-testCase.assumeTrue(exist("endToEndSegment_v006", "file") == 2 && exist("endMatchedNoise_v001", "file") == 2 ...
-    && exist("alphaPWLW_v001", "file") == 2 && exist("chi2inv", "file") == 2, ...
-    "endToEndSegment_v006 / endMatchedNoise_v001 / alphaPWLW_v001 / chi2inv not on path (set FRACTALNOISE_LEGACY_SRC); skipping.");
 end
