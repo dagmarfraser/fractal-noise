@@ -25,8 +25,8 @@ Questions about which estimator or generator suits your data are fine as issues 
    addpath("toolbox"); results = runtests("tests"); table(results)
    ```
 
-   Tests that need optional software (FieldTrip, DSP System Toolbox, the
-   original research code) skip themselves when it is absent.
+   Tests that need optional software, such as FieldTrip, skip themselves when
+   it is absent.
 4. Update the help text, `toolbox/functionSignatures.json` if a signature
    changed, and `CHANGELOG.md`.
 5. Open a pull request describing what changed and why. CI runs the test suite

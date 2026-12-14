@@ -29,7 +29,7 @@ Temperature illustrates the point. D = 2 - H would require one scaling regime do
 ## References
 
 - Gneiting, T., & Schlather, M. (2004). Stochastic models that separate fractal dimension and the Hurst effect. *SIAM Review*, 46(2), 269-282. https://doi.org/10.1137/S0036144501394387
-- González-Hidalgo, Peña-Angulo & Beguería (2020). *Cuadernos de Investigación Geográfica*, 46(2), 345-369. https://doi.org/10.18172/cig.4377
-- Rypdal, Østvand & Rypdal (2013). *Journal of Geophysical Research: Atmospheres*, 118, 7046-7062. https://doi.org/10.1002/jgrd.50399
+- González-Hidalgo, J. C., Peña-Angulo, D., & Beguería, S. (2020). Temporal variations of trends in the Central England Temperature series. *Cuadernos de Investigación Geográfica*, 46(2), 345-369. https://doi.org/10.18172/cig.4377
+- Rypdal, K., Østvand, L., & Rypdal, M. (2013). Long-range memory in Earth's surface temperature on time scales from months to centuries. *Journal of Geophysical Research: Atmospheres*, 118(13), 7046-7062. https://doi.org/10.1002/jgrd.50399
 
 The series is the Hadley Centre Central England Temperature dataset. Contains public sector information licensed under the Open Government Licence v3.0. Source: Met Office Hadley Centre, www.metoffice.gov.uk/hadobs. Cite Parker, Legg & Folland (1992), *International Journal of Climatology*, 12, 317-342.

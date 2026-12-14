@@ -14,7 +14,9 @@ The noise in real movement is often far steeper than the pink and brown noise mo
 
 When it can't give you a sound answer, it is built to say so.
 
-It is intended for movement science and motor control, psychophysics and physiology, and for anyone who needs noise steeper than brown (alpha 2), where most of MATLAB's own generators stop.
+**Why the noise matters.** A pattern in a recording can come from the person, from the noise, or from the device. Telling them apart starts with the noise. Steep noise drifts and wanders, so it can look like structure, and a check against white or pink noise will not reveal that. An exponent measured from a recording describes all of it, device included, and not the person alone.
+
+The toolbox is intended for movement science and motor control, psychophysics and physiology, and for anyone who needs noise steeper than brown (alpha 2), where most of MATLAB's own generators stop.
 
 > **Coming from 1.x?** v2.0.0 fixed `estimateIRASA` and `shapeNoise`, so their results can differ. See [Upgrading from 1.x](#upgrading-from-1x).
 
@@ -152,7 +154,7 @@ The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz, validated at fs 240. Below 
 
 ### What your recording device does
 
-A tablet, its driver or the recording software may smooth the signal before you see it. Smoothing inside or near the band makes the noise look steeper, and the peak check does not detect it, because it looks for narrow peaks. To check, plot the spectrum of the residual up to fs/2, take the median over many recordings, and look for regularly spaced dips: a moving average of n samples has its zeros at multiples of fs/n. [`validation/tabletSmoothing`](validation/tabletSmoothing/README.md) is a worked example on two published tablet datasets.
+A tablet, its driver or the recording software may smooth the signal before you see it. Smoothing inside or near the band makes the noise look steeper, and the peak check does not detect it, because it looks for narrow peaks. To check, plot the spectrum of the residual up to fs/2, take the median over many recordings, and look for regularly spaced dips: a moving average of n samples has its zeros at multiples of fs/n. [`validation/tabletSmoothing`](validation/tabletSmoothing/README.md) is a worked example on two published tablet datasets, in which a 6-sample moving average described 83 of 94 and 112 of 129 recordings best.
 
 ## What `noiseXu` generates (read this before using alpha > 2)
 
@@ -245,7 +247,7 @@ The bundled example series is the Hadley Centre Central England Temperature (Had
 - `noiseXu`: Xu, C. (2019). An easy algorithm to generate colored noise sequences. *The Astronomical Journal*, 157(3), 127.
 - `estimateWhittleAlpha`: Robinson, P. M. (1995). Gaussian semiparametric estimation of long range dependence. *Annals of Statistics*, 23(5), 1630-1661; Hurvich, C. M., & Chen, W. W. (2000). An efficient taper for potentially overdifferenced long-memory time series. *Journal of Time Series Analysis*, 21(2), 155-180; Velasco, C. (1999). Gaussian semiparametric estimation of non-stationary time series. *Journal of Time Series Analysis*, 20(1), 87-127; Hurvich, C., Lang, G., & Soulier, P. (2005). Estimation of long memory in the presence of a smooth nonparametric trend. *Journal of the American Statistical Association*, 100(471), 853-871; DFA order limit from Kiyono, K. (2015), *Physical Review E*, 92, 042925.
 - `estimateIRASA`: Wen, H., & Liu, Z. (2016). Separating fractal and oscillatory components in the power spectrum of neurophysiological signal. *Brain Topography*, 29(1), 13-26.
-- `checkSpectralKnee`: Preston, M., Smith, S., & Voytek, B. (2026). *Nature Human Behaviour*.
+- `checkSpectralKnee`: Preston, M., Smith, S., & Voytek, B. (2026). Potential mechanisms and functional significance of aperiodic neural activity. *Nature Human Behaviour*, 10(8), 1431-1440. https://doi.org/10.1038/s41562-026-02503-7
 - `external/fftnoise/fftnoise.m`: (c) Aslak Grinsted 2011, BSD 2-clause, bundled unmodified.
 
 The functions were first written for a kinematics project ([velocity-curvature-power-law-simulation](https://github.com/dagmarfraser/velocity-curvature-power-law-simulation)); the v1.0.0 entry in [CHANGELOG.md](CHANGELOG.md) names the source files. The toolbox has no dependency on it.
