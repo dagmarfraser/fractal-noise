@@ -22,7 +22,7 @@ checked = table( ...
     VariableNames=["Signal", "Result"]);
 disp(checked)
 %%
-%[text] **Not yet re-measured under the new default:** bias across the full alpha range, and the alpha 7 behaviour. Until the validation grid is rerun (`validation/`), treat the list above as the whole of the evidence. At steep alpha use `estimateWhittleAlpha`, or pass its `kUsed` as `Prewhiten`.
+%[text] **Bias across alpha 1.5 to 5.5** was re-measured under the new default on 2026-11-21 (peak-free noise, N = 3000, fs 100 and 240 Hz, band 1-20 Hz; `validation/irasaOptions/checkIRASAOptions_v002`). With `Prewhiten=k` it stays within 0.29 on all three generators. Without it, break-free noise reads wrong from alpha 3.5 upwards, by 2 or more at the worst. The figures are in the `estimateIRASA` help, under RANGE. Alpha above 5.5 has not been re-measured. At steep alpha use `estimateWhittleAlpha`, or pass its `kUsed` as `Prewhiten`.
 %[text] ## See it remove a peak
 %[text] The same signal through the default and through the legacy path. Peak excess is the largest value of `pFractal` in 9.5-10.5 Hz over its median in the neighbouring bands, in dB.
 fs = 240;  N = 3000;  t = (0:N-1)' / fs;
@@ -52,7 +52,7 @@ end
 %%
 %[text] ## Using it
 %[text] - The band must satisfy `fHigh*max(Hset) < fs/2` (with the default `Hset`, `fHigh < fs/3.8`). `pFractal` is NaN above `fs/(2*max(Hset))`.
-%[text] - `ComparePMTM=true` returns the direct slope with no resampling. A gap between it and `alphaEst` now means peaks were present and removed.
+%[text] - `ComparePMTM=true` returns the direct slope with no resampling. On spectra that are not steep, a gap between it and `alphaEst` now means peaks were present and removed. It shares the leakage of the default, so agreement between the two says nothing at steep alpha.
 %[text] - `Resampling="legacy"` exists only to reproduce results from v1.2.0 and earlier. It warns on every call. \
 %[text] ## References
 %[text] Wen, H., and Liu, Z. (2016). Separating fractal and oscillatory components in the power spectrum of neurophysiological signal. *Brain Topography*, 29(1), 13-26.

@@ -4,8 +4,7 @@ classdef testToolboxSelfContained < matlab.unittest.TestCase
 % Toolbox: fractalnoise
 %
 % This is deliberately separate from the per-function test files, which
-% add PowerLawSimulationPreReg's legacy functions dir and FieldTrip to
-% path for their own source-equivalence and comparison tests. Those
+% may add other folders, such as FieldTrip, to the path. Those
 % convenience paths mask exactly the bug this file exists to catch: a
 % toolbox function silently depending on something outside its own tree.
 %
@@ -13,7 +12,7 @@ classdef testToolboxSelfContained < matlab.unittest.TestCase
 % originally called iraAlphaSigma_v003 (a PowerLawSimulationPreReg
 % function never copied into the toolbox) rather than a bundled copy of
 % the algorithm. Every per-function test still passed, because
-% TestClassSetup in those files always added the legacy functions dir
+% TestClassSetup in those files then added the legacy functions dir
 % alongside the toolbox dir. Only a test that adds the toolbox path
 % ALONE exposed it.
 

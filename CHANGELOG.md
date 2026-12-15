@@ -1,6 +1,27 @@
 # Changelog
 
-`fractalnoise` follows semantic versioning.
+`fractalnoise` follows semantic versioning. Scripts in `validation/` carry their own number (`_v001`, `_v002`, ...): a changed script gets a new
+file, so that a result can always be traced to the script that made it.
+
+## Unreleased
+
+No change to what any function computes.
+
+- New `validation/tabletSmoothing`: looks for a smoothing filter in the noise of two published tablet datasets (133 Hz), with simulated recordings and
+  the bundled temperature series as checks. Validation scripts, not toolbox functions. The README section "What your recording device does" says
+  how to check your own.
+- Corrected: `pinknoise` is in Audio Toolbox, not Signal Processing Toolbox (README, guide and the `shapeNoise:PinknoiseUnavailable` message).
+- Corrected: `WhyHomebrewIRASA` still said the bias of `estimateIRASA` had not been re-measured since the v2.0.0 fix. It was, on 2026-11-21; the page now
+  gives the result. `CompareFftnoiseVsShapedXu` called the direct multitaper slope a "genuinely independent" check, which the `estimateIRASA` help denies.
+- Tab completion (`functionSignatures.json`) now offers `PeakCheck`, `PeakFalseAlarm` and `Margin`.
+- `GettingStarted` now covers `convertScalingExponent`; the two comparison examples pass `AlphaBand`, so they no longer warn about the default band.
+- README rewritten for clarity, with the same code and numbers. The comparison with published temperature analyses moved to
+  `validation/centralEnglandTemperature.md`. Corrected: without their toolbox, the 1.x `"pinknoise"` and `"dsp"` carriers raise an error; the README and
+  guide said they warn.
+- Tests: the eight comparisons with the original research code moved from `tests/` to `validation/researchCode`, with instructions and a link to that code
+  (they were skipped for anyone without it). The variables `FRACTALNOISE_LEGACY_SRC` and `FRACTALNOISE_REQUIRE_LEGACY` are no longer used, and
+  `validation/runSuiteWithLegacySource_v001.m` is removed. Two knee tests that borrowed the old noise generator now use `noiseXu`.
+- Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 
 ## v2.0.0 -- 2026-11-22
 

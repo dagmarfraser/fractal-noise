@@ -2,7 +2,7 @@ classdef testEstimateWhittleAlpha < matlab.unittest.TestCase
 %TESTESTIMATEWHITTLEALPHA Unit tests for estimateWhittleAlpha.m.
 %
 % Toolbox: fractalnoise
-% Covers: source-equivalence (alphaPWLW_v001), known-alpha recovery on noiseXu output and (if the
+% Covers: known-alpha recovery on noiseXu output and (if the
 % validation tree is present) on exact integrated-fGn references, oracle K, fail-loud cases, and a
 % toolbox-only-path check for this function (kept here so testToolboxSelfContained is not edited).
 
@@ -14,20 +14,10 @@ classdef testEstimateWhittleAlpha < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addPaths(testCase)
             addpath(testCase.ToolboxDir);  testCase.addTeardown(@() rmpath(testCase.ToolboxDir));
-            addLegacySource(testCase);   % FRACTALNOISE_LEGACY_SRC
         end
     end
 
     methods (Test)
-        function testMatchesAlphaPWLWv001(testCase)
-            testCase.assumeTrue(exist("alphaPWLW_v001", "file") == 2, "alphaPWLW_v001 not on path (set FRACTALNOISE_LEGACY_SRC); skipping.");
-            rng(11);  x = noiseXu(2400, 4.5, 1, 240);
-            [a1, k1] = estimateWhittleAlpha(x, 240, 1, 20);
-            [a2, k2] = alphaPWLW_v001(x, 240, [1 20]);
-            testCase.verifyEqual(a1, a2, "AbsTol", 1e-10);
-            testCase.verifyEqual(k1, k2);
-        end
-
         function testRecoversAlphaOnNoiseXu(testCase)
             % noiseXu (Phi 0.99) band-effective alpha over 1-20 Hz at fs 240 is within ~0.05 of nominal for these alphas.
             rng(3);

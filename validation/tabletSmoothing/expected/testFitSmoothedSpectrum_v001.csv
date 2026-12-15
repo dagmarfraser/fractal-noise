@@ -1,0 +1,9 @@
+trueFilter,bump,repeats,chose_none,chose_flat6,chose_flat6twice,chose_sg2_11
+none,0,200,1,0,0,0
+flat6,0,200,0,0.765,0,0.235
+flat6twice,0,200,0,0.015,0.985,0
+sg2_11,0,200,0,0.1,0.005,0.895
+none,1,200,1,0,0,0
+flat6,1,200,0,0.555,0.035,0.41
+flat6twice,1,200,0,0.005,0.995,0
+sg2_11,1,200,0,0.045,0.02,0.935

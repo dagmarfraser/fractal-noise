@@ -14,8 +14,7 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %   amplitude is no larger than the noise next to it is noise, and removing it carves a notch in the noise and flattens its
 %   fitted exponent; a harmonic that really is in the movement and is left behind stays in the "noise". The count K and the window
 %   are the decisions that matter, so report them, and report a ladder of K if the exponent of the residual or anything
-%   built on it moves with K. Selection rules (a content rule and an information-criterion rule) and a stacked-spectrum
-%   diagnostic are planned for v2.1.0.
+%   built on it moves with K. harmonicContent shows how many harmonics stand above the noise in your record.
 %
 % INPUTS:
 %   x    - Real N-by-C matrix (one column per channel) or a vector; finite.
@@ -51,7 +50,7 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 % & Tych 1999, J Forecasting 18, 369-394), and time-varying harmonic removal in overlap-add frames (Zivanovic et al. 2023,
 % Mech Syst Signal Process 189, 110043).
 %
-% See also: shapeNoise, estimateWhittleAlpha
+% See also: harmonicContent, shapeNoiseWrapper, shapeNoise, estimateWhittleAlpha
 
 arguments
     x double {mustBeReal, mustBeNonempty}
