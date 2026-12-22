@@ -144,7 +144,8 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   PinknoiseUnavailable, DspUnavailable, UnknownPhaseSource.
 % WARNINGS: shapeNoise:defaultAlphaBand, noAcceptedDraw, estimateFailed, legacyConstruction, and
 %   estimateWhittleAlpha:peakInBand. Only under Method="legacy": PinknoiseAlphaMismatch and
-%   DspAlphaClamped.
+%   DspAlphaClamped. peakCheckNotRun: you gave alpha, and the exponent of a segment could not be
+%   estimated, so it was not checked for peaks either (info.peakInBand is false).
 %
 % EXAMPLE:
 %   resid = noiseXu(3000, 2, 1, 100);
@@ -447,7 +448,7 @@ function [segmentAlpha, peakInBand, peakHz] = measureSegments(sources, nSamples,
 %MEASURESEGMENTS Exponent of each segment (one per column of sources), and the peak check.
 %   With alpha = [] the segment's exponent becomes the target, so a segment that cannot be
 %   estimated is an error. With a given alpha only the peak check is needed, and a segment that
-%   cannot be estimated is left to show in the draws.
+%   cannot be estimated gives a warning, because the check did not run.
 [L, nChannels] = size(sources);
 segmentAlpha = NaN(1, nChannels);
 peakInBand = false(1, nChannels);
@@ -466,6 +467,10 @@ for ch = 1:nChannels
                 "channel %d: the exponent of the end-matched segment (L = %d of %d samples) " + ...
                 "could not be estimated: %s", ch, L, nSamples, cause.message);
             throw(addCause(failure, cause));
+        elseif peakCheck
+            warning("shapeNoise:peakCheckNotRun", ...
+                "channel %d: the end-matched segment was not checked for peaks, because its " + ...
+                "exponent could not be estimated: %s", ch, cause.message);
         end
     end
 end

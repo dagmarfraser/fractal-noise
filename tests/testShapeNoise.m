@@ -17,6 +17,19 @@ classdef testShapeNoise < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testWarnsWhenPeakCheckDidNotRun(testCase)
+            % With a given alpha, a segment too short to estimate must not look like one that passed the peak check.
+            rng(1);
+            x = randn(60, 1);
+            shortSegment = @(peakCheck) shapeNoise(x, 100, 0, AlphaBand=[1 20], MinLength=40, MaxDraw=2, PeakCheck=peakCheck);
+            [~, info] = testCase.verifyWarning(@() shortSegment(true), "shapeNoise:peakCheckNotRun");
+            testCase.verifyFalse(info.peakInBand);
+            printed = evalc("shortSegment(true);");
+            testCase.verifySubstring(printed, "was not checked for peaks");
+            printed = evalc("shortSegment(false);");
+            testCase.verifyFalse(contains(printed, "was not checked for peaks"), "PeakCheck=false should silence this warning too.");
+        end
+
         function testWhiteCarrierPreservesStd(testCase)
             testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("shapeNoise:legacyConstruction"));
             rng(21);

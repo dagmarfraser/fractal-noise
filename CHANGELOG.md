@@ -5,8 +5,10 @@
 
 ## v2.1.0 -- 2026-12-22
 
-No change to what any function computes.
+No change to what any function computes. One new warning.
 
+- New warning `shapeNoise:peakCheckNotRun`. When you gave a target alpha and the exponent of the segment could not be estimated, the peak check did not run
+  and nothing said so: `info.peakInBand` was false, as if the check had passed. The surrogate is the same. `PeakCheck=false` silences it.
 - The toolbox functions are rewritten to be easier to read: smaller local functions, descriptive names, one statement per line, and help that gives the
   purpose, inputs, outputs, limits and one example. Function names, argument order and defaults are the same. 1,523 calls covering every function,
   option and error gave the same outputs, warnings, error messages and next random number, bit for bit. The measurements that filled the help are now
