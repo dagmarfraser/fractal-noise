@@ -21,6 +21,9 @@ No change to what any function computes.
 - Tests: the eight comparisons with the original research code moved from `tests/` to `validation/researchCode`, with instructions and a link to that code
   (they were skipped for anyone without it). The variables `FRACTALNOISE_LEGACY_SRC` and `FRACTALNOISE_REQUIRE_LEGACY` are no longer used, and
   `validation/runSuiteWithLegacySource_v001.m` is removed. Two knee tests that borrowed the old noise generator now use `noiseXu`.
+- `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets_v002` gives
+  how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives_v001` checks that `shapeNoise` surrogates keep the velocity and acceleration
+  noise of the recordings. `loadTabletEllipses_v002` reads either group of either study; with its defaults it gives the records of `_v001`.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 
 ## v2.0.0 -- 2026-11-22
