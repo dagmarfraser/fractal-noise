@@ -1,6 +1,6 @@
 # Proposal: the DFA pre-estimate on short segments in estimateWhittleAlpha (2026-11-18)
 
-Status: proposal only. No toolbox code has changed for this.
+Status: remedy A adopted. `shapeNoise` has used `MinLength` 120 since v2.0.0, and `estimateWhittleAlpha` itself refuses fewer than 120 samples from v2.1.0. The text below is the proposal as it was written.
 
 ## The problem
 

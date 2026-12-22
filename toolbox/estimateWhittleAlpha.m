@@ -49,7 +49,7 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 %   movement. Small peaks on shallow noise and broad bumps are not caught: plot the spectrum.
 %
 % ERRORS: estimateWhittleAlpha:nonFinite, constant, band (invalid, or fewer than 10 frequencies
-%   in it), short (fewer than 100 samples), bound (the fit stopped on AlphaBounds).
+%   in it), short (fewer than 120 samples), bound (the fit stopped on AlphaBounds).
 %
 % EXAMPLE:
 %   x = noiseXu(3000, 4.5, 1, 240, Phi=1);
@@ -215,9 +215,9 @@ function alpha = dfaExponent(x, order)
 %   log fluctuation on log box size is H, and alpha = 2H - 1.
 profile = cumsum(x - mean(x));
 N = numel(profile);
-if N < 100
+if N < 120                                           % fewer give a slope through 1 or 2 points
     error("estimateWhittleAlpha:short", ...
-        "Series too short for the DFA pre-estimate (N = %d, need >= 100).", N);
+        "Series too short for the DFA pre-estimate (N = %d, need >= 120).", N);
 end
 boxSizes = unique(round(exp(linspace(log(10), log(floor(N / 10)), 15))));
 fluctuation = zeros(size(boxSizes));

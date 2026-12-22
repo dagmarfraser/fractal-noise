@@ -18,6 +18,14 @@ classdef testEstimateWhittleAlpha < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testShortestSeriesIs120Samples(testCase)
+            % Below 120 samples the DFA has only one or two box sizes, so its slope means nothing.
+            rng(1);
+            x = randn(120, 1);
+            testCase.verifyWarningFree(@() estimateWhittleAlpha(x, 100, 1, 20));
+            testCase.verifyError(@() estimateWhittleAlpha(x(1:119), 100, 1, 20), "estimateWhittleAlpha:short");
+        end
+
         function testRecoversAlphaOnNoiseXu(testCase)
             % noiseXu (Phi 0.99) band-effective alpha over 1-20 Hz at fs 240 is within ~0.05 of nominal for these alphas.
             rng(3);

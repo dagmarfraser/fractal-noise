@@ -7,6 +7,9 @@
 
 No change to what any function computes. One new warning.
 
+- `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
+  119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
+  120 is not affected; with a smaller `MinLength`, segments of 100 to 119 samples now end in `shapeNoise:segmentAlpha`.
 - New warning `shapeNoise:peakCheckNotRun`. When you gave a target alpha and the exponent of the segment could not be estimated, the peak check did not run
   and nothing said so: `info.peakInBand` was false, as if the check had passed. The surrogate is the same. `PeakCheck=false` silences it.
 - The toolbox functions are rewritten to be easier to read: smaller local functions, descriptive names, one statement per line, and help that gives the
