@@ -41,7 +41,8 @@ Failure follows the generator's exponent, not the in-band slope: alpha 3.05 has 
 No exact series exists at odd-integer alpha (H would be 0 or 1), so those values have no known-truth check.
 
 The largest change is +2.6 percentage points (alpha 4.0, N 1000). What changes is the kind of failure: on the high grid, segmentAlpha failures caused by a
-segment too short for `estimateWhittleAlpha` fall from 2674 to 0, and noSegment rises from 18389 to 21503 (default call). Surrogate scores on the series
+segment too short for `estimateWhittleAlpha` fall from 2674 to 0, and noSegment rises from 18389 to 21503 (default call).
+Those 2674 had fewer samples than the DFA needs. Another 355 had fewer than 10 frequencies in the band, and 155 of them remain (8 at 240 Hz, 147 at 300 Hz). Surrogate scores on the series
 that succeed are unchanged at low alpha (largest change 0.026 in surrogate bias); at high alpha, where few series succeed, one cell's median bias moved by 0.20.
 
 ## Other references

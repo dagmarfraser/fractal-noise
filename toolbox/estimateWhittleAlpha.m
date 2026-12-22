@@ -48,6 +48,9 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 %   with Prewhiten=k, or raise the K of harmonicTemplate if the peak is a harmonic of the
 %   movement. Small peaks on shallow noise and broad bumps are not caught: plot the spectrum.
 %
+% NOISE FLOOR: a flat device noise floor, or rounding of the data, that reaches into the band makes
+%   the exponent read too shallow. Nothing warns about it: plot the spectrum and keep fHigh below it.
+%
 % ERRORS: estimateWhittleAlpha:nonFinite, constant, band (invalid, or fewer than 10 frequencies
 %   in it), short (fewer than 120 samples), bound (the fit stopped on AlphaBounds).
 %

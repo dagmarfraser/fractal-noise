@@ -24,7 +24,7 @@ The help of each function states its limits in a line or two. The measurements b
 
 **AlphaTol 0.3** (`reportToleranceTable.py`). About 2 standard deviations of `estimateWhittleAlpha` over 1-20 Hz (1.1 to 3.5 across fs 120-300 Hz and N 1000-3000). If draws centre on the target, 20 draws accept at least 99% of channels for any standard deviation up to 1.1, so repeated failure points to surrogates centred away from the target.
 
-**MinLength 120** (`rangeEvidence.md`). The DFA inside `estimateWhittleAlpha` needs 100 samples after differencing. On the exact-reference grids, 120 removed every `segmentAlpha` failure caused by a segment that was too short; those series now end in `noSegment`, and failure rates rose by at most 2.6 percentage points over `MinLength` 32.
+**MinLength 120** (`rangeEvidence.md`). The DFA inside `estimateWhittleAlpha`, which runs on the series before differencing, needs 120 samples (100 when these grids were run). On the high-alpha exact-reference grid, 120 removed all 2674 `segmentAlpha` failures with too few samples for the DFA; those series now end in `noSegment`. Of the 355 with fewer than 10 frequencies in the band, 155 remain (8 at 240 Hz, 147 at 300 Hz), because 10 frequencies in 1-20 Hz take about 150 samples at 300 Hz. Failure rates rose by at most 2.6 percentage points over `MinLength` 32.
 
 **The segment rules** (`compareSegmentRules.m`; theory, for independent Gaussian steps). The largest wrap-around step each rule allows, in RMS steps of the segment:
 
