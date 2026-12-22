@@ -33,6 +33,9 @@ One result changes: `sigmaEst` of `estimateIRASA`. Everything else a function re
   not by its place in the run (new `setCellStream`). `checkRealAcceptance` and `checkSurrogateDerivatives` repeat everything 300 times over three master
   seeds, and `runIndependentReferences` runs once per seed. The results quoted here and in the READMEs are medians and ranges.
 - `Method="legacy"` of `shapeNoise` stays in this release. It may be removed in v3.0.0.
+- The `checkSpectralKnee` help now opens with when not to trust the verdict, and corrects the credit: Preston et al. (2026) warn that IRASA
+  assumes no knee but contain no knee test, the knee model is a variant of Donoghue et al. (2020), PyRASA is the closest published method, and the AIC
+  cut-offs are ours.
 - The `noiseXu` help says that a series starts from rest, what `amplitude` measures on steep noise, and where in Xu (2019) the default `Phi` comes from.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is

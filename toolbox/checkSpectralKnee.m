@@ -5,16 +5,27 @@ function result = checkSpectralKnee(resid, fs, options)
 %   result = checkSpectralKnee(resid, fs, FitBandLow=1, WideBandLow=0.15, FitBandHigh=40)
 %
 %   Some spectra are flat below a knee frequency and fall as 1/f^alpha above it, for example
-%   neural field potentials (Preston, Smith & Voytek 2026). If the knee lies inside the band in
-%   which you fit an exponent, that exponent is biased. This function compares the two shapes and
-%   reports whether a knee lies in your band.
+%   neural field potentials. If the knee lies inside the band in which you fit an exponent, that
+%   exponent is biased. IRASA assumes there is none (Preston, Smith & Voytek 2026 warn of this).
+%   This function compares the two shapes and reports whether a knee lies in your band. The
+%   closest published method is PyRASA (Schmidt, Weisz & Hartmann 2025), developed separately.
+%
+% BEFORE YOU USE THE VERDICT (validation/checkTemplateKnee.m):
+%   - Do not use it on a residual of harmonicTemplate. Stripping removes power at and below the
+%     tracing frequency, which makes this very bend: 1600 of 1600 series without a knee were
+%     called "strong" after it.
+%   - On series without a knee that were not stripped, up to 12% were called "strong".
+%   - It uses IRASA without differencing, so it is unreliable above a slope of about 3.
 %
 % METHOD: take the IRASA spectrum (estimateIRASA) from WideBandLow upwards, fit both models to its
 %   logarithm, and compare them by AIC = N ln(RSS/N) + 2 (number of parameters):
 %     power law:  log10(P) = b - alpha log10(f)                  [2 parameters]
 %     knee:       log10(P) = b - (alpha/2) log10(k^2 + f^2)      [3 parameters, k = knee in Hz]
 %   The verdict follows deltaAIC = AIC(knee) - AIC(power law): below -10 "strong" support for the
-%   knee, below -2 "marginal", otherwise "none".
+%   knee, below -2 "marginal", otherwise "none". These cut-offs are our convention. We first
+%   used them on the median over the trials of a dataset; here they are applied to one record.
+%   The knee model is a variant of eq. 3 of Donoghue et al. (2020), b - log10(k + f^alpha). The
+%   two agree only when alpha is 2.
 %
 % INPUTS:
 %   resid - Residual time series, real vector, at least 80 samples. Its mean is removed.
@@ -44,9 +55,6 @@ function result = checkSpectralKnee(resid, fs, options)
 % LIMITS:
 %   - It tests one bend: flat below, falling above. A spectrum that steepens, or a noise floor at
 %     high frequencies, is something else.
-%   - After harmonicTemplate a knee near or below the stripped frequency says more about the
-%     template than about the data. Stripping removes power at and below that frequency, which
-%     makes this very bend (validation/checkTemplateKnee.m).
 %
 % ERRORS: checkSpectralKnee:TooShort, StdBandInsufficient, WideBandInsufficient (too few
 %   frequencies in a band).
@@ -55,9 +63,13 @@ function result = checkSpectralKnee(resid, fs, options)
 %   x = noiseXu(6000, 2, 1, 100, Phi=0.9);           % break at 1.6 Hz
 %   result = checkSpectralKnee(x, 100);
 %
-% REFERENCE:
+% REFERENCES:
+%   Donoghue, T., et al. (2020). Parameterizing neural power spectra into periodic and aperiodic
+%     components. Nature Neuroscience, 23, 1655-1665. https://doi.org/10.1038/s41593-020-00744-x
 %   Preston, M., Smith, S., & Voytek, B. (2026). Potential mechanisms and functional significance
-%     of aperiodic neural activity. Nature Human Behaviour.
+%     of aperiodic neural activity. Nature Human Behaviour, 10(8), 1431-1440.
+%   Schmidt, F., Weisz, N., & Hartmann, T. (2025). PyRASA. Journal of Open Source Software,
+%     10(109), 7852.
 %
 % See also: estimateIRASA
 %

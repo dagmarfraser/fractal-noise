@@ -81,7 +81,7 @@ If `shapeNoise` warns `estimateWhittleAlpha:peakInBand`, a narrow peak remains i
 | `noiseXu` | Generates 1/f^alpha noise by fractional differencing (Xu 2019), alpha -2 to 7 | Base MATLAB |
 | `estimateWhittleAlpha` | Estimates the exponent over a band (prewhitened local Whittle); the one to use at steep alpha | Base MATLAB |
 | `estimateIRASA` | Estimates the exponent and magnitude of the scale-free part, with rhythmic peaks removed (Wen & Liu 2016) | Signal Processing Toolbox |
-| `checkSpectralKnee` | Compares a Lorentzian knee with a plain power law (Preston, Smith & Voytek 2026) | Signal Processing Toolbox |
+| `checkSpectralKnee` | Compares a spectrum with a knee with a plain power law. Not for residuals of `harmonicTemplate` | Signal Processing Toolbox |
 | `harmonicContent` | Shows how many harmonics stand above the noise between them | Base MATLAB |
 | `harmonicTemplate` | Removes the periodic part of a record and returns the residual | Base MATLAB |
 | `shapeNoise` | Builds a random-phase surrogate of a residual, and keeps it only if its exponent matches | Base MATLAB |
@@ -251,7 +251,7 @@ The bundled example series is the Hadley Centre Central England Temperature (Had
 - `noiseXu`: Xu, C. (2019). An easy algorithm to generate colored noise sequences. *The Astronomical Journal*, 157(3), 127.
 - `estimateWhittleAlpha`: Robinson, P. M. (1995). Gaussian semiparametric estimation of long range dependence. *Annals of Statistics*, 23(5), 1630-1661; Hurvich, C. M., & Chen, W. W. (2000). An efficient taper for potentially overdifferenced long-memory time series. *Journal of Time Series Analysis*, 21(2), 155-180; Velasco, C. (1999). Gaussian semiparametric estimation of non-stationary time series. *Journal of Time Series Analysis*, 20(1), 87-127; Hurvich, C., Lang, G., & Soulier, P. (2005). Estimation of long memory in the presence of a smooth nonparametric trend. *Journal of the American Statistical Association*, 100(471), 853-871; DFA order limit from Kiyono, K. (2015), *Physical Review E*, 92, 042925.
 - `estimateIRASA`: Wen, H., & Liu, Z. (2016). Separating fractal and oscillatory components in the power spectrum of neurophysiological signal. *Brain Topography*, 29(1), 13-26.
-- `checkSpectralKnee`: Preston, M., Smith, S., & Voytek, B. (2026). Potential mechanisms and functional significance of aperiodic neural activity. *Nature Human Behaviour*, 10(8), 1431-1440. https://doi.org/10.1038/s41562-026-02503-7
+- `checkSpectralKnee`: the closest published method is PyRASA, developed separately: Schmidt, F., Weisz, N., & Hartmann, T. (2025). *Journal of Open Source Software*, 10(109), 7852. https://doi.org/10.21105/joss.07852. The knee model is a variant of eq. 3 of Donoghue, T., et al. (2020). *Nature Neuroscience*, 23, 1655-1665. https://doi.org/10.1038/s41593-020-00744-x. That IRASA assumes no knee is a warning of Preston, M., Smith, S., & Voytek, B. (2026). Potential mechanisms and functional significance of aperiodic neural activity. *Nature Human Behaviour*, 10(8), 1431-1440. https://doi.org/10.1038/s41562-026-02503-7
 - `external/fftnoise/fftnoise.m`: (c) Aslak Grinsted 2011, BSD 2-clause, bundled unmodified.
 
 The functions were first written for a kinematics project ([velocity-curvature-power-law-simulation](https://github.com/dagmarfraser/velocity-curvature-power-law-simulation)); the v1.0.0 entry in [CHANGELOG.md](CHANGELOG.md) names the source files. The toolbox has no dependency on it.
