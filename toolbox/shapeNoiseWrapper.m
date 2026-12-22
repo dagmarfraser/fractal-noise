@@ -30,7 +30,7 @@ function [n, info] = shapeNoiseWrapper(x, fs, options)
 %
 % RANGE: see the shapeNoise help.
 %
-% ERRORS: shapeNoiseWrapper:KRequired and f0Required (one of K and F0 or F0Band without the other),
+% ERRORS: shapeNoiseWrapper:KRequired and f0Required (K or Window without F0 or F0Band),
 %   and those of harmonicTemplate (harmonicTemplate:f0Band when F0Band has a NaN) and shapeNoise.
 %
 % EXAMPLE:
@@ -48,17 +48,20 @@ arguments
     options.F0 double {mustBeScalarOrEmpty} = []
     options.F0Band (1, 2) double = [NaN NaN]
     options.K double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
-    options.Window (1, 1) double = 4
+    options.Window double {mustBeScalarOrEmpty} = []
     options.Alpha double = []
     options.AlphaBand = "kinematic"
     options.ShapeArgs (1, :) cell = {}
 end
 
 useTemplate = ~isempty(options.F0) || any(~isnan(options.F0Band));
-if ~useTemplate && ~isempty(options.K)
+if ~useTemplate && ~(isempty(options.K) && isempty(options.Window))
     error("shapeNoiseWrapper:f0Required", ...
-        "K is given without F0 or F0Band, so there is no frequency to strip. Pass F0=f0 or " + ...
-        "F0Band=[fLow fHigh], or leave out K to shape x as it is.");
+        "K or Window is given without F0 or F0Band, so there is no frequency to strip. Pass " + ...
+        "F0=f0 or F0Band=[fLow fHigh], or leave out K and Window to shape x as it is.");
+end
+if isempty(options.Window)
+    options.Window = 4;
 end
 if useTemplate && isempty(options.K)
     error("shapeNoiseWrapper:KRequired", ...

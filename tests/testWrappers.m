@@ -84,9 +84,16 @@ classdef testWrappers < matlab.unittest.TestCase
             % These used to skip the template without a word and shape the whole movement.
             rng(4);  t = (0:1/100:20)';  x = 2 * sin(2 * pi * 0.8 * t) + cumsum(cumsum(randn(numel(t), 1))) * 0.002;
             testCase.verifyError(@() shapeNoiseWrapper(x, 100, K=1, AlphaBand=[1 20]), "shapeNoiseWrapper:f0Required");
+            testCase.verifyError(@() shapeNoiseWrapper(x, 100, Window=6, AlphaBand=[1 20]), "shapeNoiseWrapper:f0Required");
             testCase.verifyError(@() shapeNoiseWrapper(x, 100, F0Band=[0.5 NaN], K=1, AlphaBand=[1 20]), "harmonicTemplate:f0Band");
             testCase.verifyError(@() shapeNoiseWrapper(x, 100, F0Band=[NaN 1.5], K=1, AlphaBand=[1 20]), "harmonicTemplate:f0Band");
             testCase.verifyError(@() shapeNoiseWrapper(x, 100, F0Band=[0.5 NaN], AlphaBand=[1 20]), "shapeNoiseWrapper:KRequired");
+        end
+        function testWindowReachesTheTemplate(testCase)
+            rng(4);  t = (0:1/100:20)';  x = 2 * sin(2 * pi * 0.8 * t) + cumsum(cumsum(randn(numel(t), 1))) * 0.002;
+            [~, byDefault] = shapeNoiseWrapper(x, 100, F0=0.8, K=1, AlphaBand=[1 20]);
+            [~, longer] = shapeNoiseWrapper(x, 100, F0=0.8, K=1, Window=6, AlphaBand=[1 20]);
+            testCase.verifyEqual([byDefault.template.WindowSamples, longer.template.WindowSamples], [500, 750]);
         end
         function testKRequiredMessagePointsToHarmonicContent(testCase)
             x = sin(2 * pi * (0:1/100:20)');
