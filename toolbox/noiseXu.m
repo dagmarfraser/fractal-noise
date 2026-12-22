@@ -17,7 +17,7 @@ function noise = noiseXu(N, alpha, amplitude, fs, options)
 %   fs        - Sampling frequency in Hz, accepted for interface
 %               convenience; not used in the generation maths (default 1.0)
 %   Phi       - Name-value. GGM parameter, range (0, 1]. Default 0.99
-%               (red-leakage mitigation per Xu 2019 Appendix A). Phi < 1
+%               (the value Xu 2019, Section 3, uses for exponents above 3). Phi < 1
 %               gives a generalised Gauss-Markov spectrum: flat below a
 %               break at f_b = (1 - Phi)*fs/(2*pi) (about 0.0016*fs at
 %               the default), power law above it. Phi = 1 gives pure
@@ -29,7 +29,10 @@ function noise = noiseXu(N, alpha, amplitude, fs, options)
 %
 % OUTPUT:
 %   noise     - Column vector, length N, with std(noise) numerically
-%               equal to amplitude (post-hoc normalised; see Notes)
+%               equal to amplitude (post-hoc normalised; see Notes).
+%               This is the SD of the whole series. For steep noise that is
+%               mostly slow drift, so two series of equal amplitude can
+%               differ in the noise of their velocity.
 %
 % RANGE:
 %   Numerically stable (no NaN/Inf) for alpha in [-2, 7]. With the
@@ -40,6 +43,13 @@ function noise = noiseXu(N, alpha, amplitude, fs, options)
 %   noise (Phi < 1) is markedly more forgiving for multitaper IRASA than
 %   break-free noise (Phi = 1). Validate estimators against Phi = 1 or
 %   an exact reference as well as the default.
+%
+% START: the series starts from rest, because the filter has no past at the
+%   first sample, so the first samples vary less than the rest. With Phi 0.99
+%   the expected SD reaches 90% of its final value at sample 83, 217 and 279
+%   for alpha 2, 4 and 5 (validation/computeNoiseXuSettling.m). With Phi = 1
+%   and alpha of 1 or more it never settles. When this matters, make extra
+%   samples and drop the start.
 %
 % NOTES:
 %   - No alpha-range validation is enforced here by design: this is a

@@ -40,6 +40,10 @@ The help of each function states its limits in a line or two. The measurements b
 
 **The 1.x construction** (`checkShapeNoiseLegacyVsEndMatched.m`, `checkShapeNoiseMechanism.m`). 1-27% of its surrogates were more than 0.5 too shallow at alpha 3 to 6.
 
+## noiseXu
+
+**The start of a series** (`computeNoiseXuSettling.m`; theory). With `Phi` 0.99 the expected SD reaches 90% of its final value at sample 83, 217 and 279 for alpha 2, 4 and 5.
+
 ## summariseShapeNoiseBatch
 
 The 99% standard comes from exact references (alpha 0.5 to 4.5, fs 133 and 240 Hz, N 1000 and 3000), where at least 99% of channels that pass the segment rule are accepted within `MaxDraw` = 20.

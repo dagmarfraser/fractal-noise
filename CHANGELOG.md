@@ -28,6 +28,7 @@ No change to what any function computes. One new warning.
   not by its place in the run (new `setCellStream`). `checkRealAcceptance` and `checkSurrogateDerivatives` repeat everything 300 times over three master
   seeds, and `runIndependentReferences` runs once per seed. The results quoted here and in the READMEs are medians and ranges.
 - `Method="legacy"` of `shapeNoise` stays in this release. It may be removed in v3.0.0.
+- The `noiseXu` help says that a series starts from rest, what `amplitude` measures on steep noise, and where in Xu (2019) the default `Phi` comes from.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
   `checkShapeNoiseLowAlpha` and `_v006` is `checkShapeNoiseHighAlpha`; `reportToleranceTable_v001` is `computeToleranceTable`. `checkNyquistKernel` now runs
