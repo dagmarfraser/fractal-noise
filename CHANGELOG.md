@@ -94,6 +94,10 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
 - README, `GettingStarted` and the examples: `checkSpectralKnee` is shown on alpha 2 noise and no longer on a template residual; new "Upgrading from
   2.0"; 100 surrogates in the batch example, enough for a decision; `WhyHomebrewIRASA` lists the two faults fixed here; the `fftnoise` example says
   that the cause is a record whose ends do not meet, and cites Brookshire (2022), Rangarajan and Ding (2000) and Eke et al. (2002).
+- Validation scripts: `checkSurrogateDerivatives` judges each axis on its own instead of the mean of two; `checkTemplateKnee` uses one random stream per
+  series and three master seeds; `compareTabletFilters` also counts the recordings in which the best filter leads by a BIC of 10 or more. Only documented
+  refusals of a toolbox function (new `tabletSmoothing/refusalId`) count as "no surrogate"; any other error stops the script. A missing expected file, a
+  gap in a recording, or only one of the two data folders is an error.
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
   `validation/checkTemplateKnee`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.

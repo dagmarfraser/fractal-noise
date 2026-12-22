@@ -14,6 +14,10 @@ function records = loadTabletEllipses(dataset, folder, options)
 %   Both datasets were recorded on a Wacom Cintiq 22HD at 133 Hz. records is a struct array with
 %   fields person, xy (N x 2, in mm) and fs. The files store pixels; one pixel is 0.248 mm.
 %
+%   Missing samples (NaN) and samples before the first and after the last movement are trimmed from
+%   the ends of a "cook" recording. "hickman" recordings are returned as stored; some have a few still
+%   samples at the ends. A NaN left in any returned recording is an error.
+%
 %   The data belong to their authors and are not part of this repository. Cite the papers above.
 arguments
     dataset (1,1) string {mustBeMember(dataset, ["cook", "hickman"])}
@@ -38,6 +42,11 @@ else
 end
 if isempty(records)
     error('loadTabletEllipses:none', 'No ellipse trials found in %s', folder);
+end
+for record = records
+    if any(isnan(record.xy), 'all')
+        error('loadTabletEllipses:gap', 'A recording of %s has missing samples (NaN) in it.', record.person);
+    end
 end
 end
 
@@ -87,7 +96,7 @@ for file = files(:)'
             continue
         end
         xy = double(trial.DATA(:, trial.idx.pos));
-        xy = dropStillEnds(xy(~any(isnan(xy), 2), :));
+        xy = dropStillEnds(dropMissingEnds(xy));
         if size(xy, 1) >= minSamples
             found(end + 1) = struct('person', sprintf("S%d", label.Subject_ID), 'xy', xy, 'rank', qualityRank(label)); %#ok<AGROW>
         end
@@ -131,6 +140,12 @@ if istable(label)
 else
     names = string(fieldnames(label))';
 end
+end
+
+function xy = dropMissingEnds(xy)
+% Drop samples before the first and after the last complete one
+isComplete = ~any(isnan(xy), 2);
+xy = xy(find(isComplete, 1, 'first'):find(isComplete, 1, 'last'), :);
 end
 
 function xy = dropStillEnds(xy)

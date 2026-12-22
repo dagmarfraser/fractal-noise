@@ -17,12 +17,13 @@ function [summary, drawTable] = checkSurrogateDerivatives(cookFolder, hickmanFol
 %
 %   summary    one row per dataset, K and master. The number of recordings with a surrogate on both
 %              axes over the replicates (describeCounts). Then, each worked out within a replicate and
-%              given as the median over replicates: the median vel and acc ratio over recordings
+%              given as the median over replicates: the median vel and acc ratio over all axes
 %              (vel, acc), the same over the medians of each person (velPerson, accPerson), the share
-%              of recordings within 5% and 10% of 1, the residual alpha over the medians of each
+%              of axes within 5% and 10% of 1 (each axis counts on its own), the residual alpha over the medians of each
 %              person, and the median surrogate minus residual alpha (dAlpha). Then the extremes over
-%              every draw: velMin, velMax, accMin, accMax and dAlphaMax (largest size).
-%   drawTable  the manifest: one row per recording, K, master and replicate, with its substream
+%              every draw and axis: velMin, velMax, accMin, accMax and dAlphaMax (largest size).
+%   drawTable  the manifest: one row per recording, K, master and replicate, with its substream;
+%              vel, acc, alpha and dAlpha have one column per axis
 %
 %   Both tables are written to out_checkSurrogateDerivatives beside this file; an existing folder is
 %   an error. With the default masters and replicates the summary is compared with
@@ -100,7 +101,7 @@ rows = vertcat(rows{:});
 end
 
 function [ratios, isAccepted, problem] = drawOnce(recording, f0, K)
-% One surrogate of both axes, compared with the segments it was built from (mean over the axes)
+% One surrogate of both axes, each compared with the segment it was built from; one column per axis
 fs = recording.fs;
 isAccepted = false;
 problem = "";
@@ -118,9 +119,10 @@ try
     end
 catch failure
     isAccepted = false;
-    problem = string(failure.identifier);
+    problem = refusalId(failure);            % anything but a documented refusal stops the run
 end
-ratios = array2table(mean(perAxis, 1), 'VariableNames', {'vel', 'acc', 'alpha', 'dAlpha'});
+ratios = table(perAxis(:, 1)', perAxis(:, 2)', perAxis(:, 3)', perAxis(:, 4)', ...
+    'VariableNames', {'vel', 'acc', 'alpha', 'dAlpha'});
 end
 
 function values = compareDerivatives(surrogate, segment, fs)
@@ -150,20 +152,20 @@ row = [draws(1, ["dataset", "K", "master"]), ...
     describeCounts(counts), varfun(@median, perReplicate)];
 row.Properties.VariableNames = erase(row.Properties.VariableNames, "median_");
 accepted = draws(draws.isAccepted, :);
-row.velMin = min(accepted.vel);
-row.velMax = max(accepted.vel);
-row.accMin = min(accepted.acc);
-row.accMax = max(accepted.acc);
-row.dAlphaMax = max(abs(accepted.dAlpha));
+row.velMin = min(accepted.vel, [], 'all');
+row.velMax = max(accepted.vel, [], 'all');
+row.accMin = min(accepted.acc, [], 'all');
+row.accMax = max(accepted.acc, [], 'all');
+row.dAlphaMax = max(abs(accepted.dAlpha), [], 'all');
 end
 
 function row = describeReplicate(accepted)
 people = unique(accepted.person);
-overPeople = @(v) median(arrayfun(@(p) median(accepted.(v)(accepted.person == p)), people));
-isWithin = @(v, limit) mean(abs(accepted.(v) - 1) < limit);
-row = table(numel(people), median(accepted.vel), median(accepted.acc), overPeople("vel"), overPeople("acc"), ...
+overPeople = @(v) median(arrayfun(@(p) median(accepted.(v)(accepted.person == p, :), 'all'), people));
+isWithin = @(v, limit) mean(abs(accepted.(v) - 1) < limit, 'all');
+row = table(numel(people), median(accepted.vel, 'all'), median(accepted.acc, 'all'), overPeople("vel"), overPeople("acc"), ...
     isWithin("vel", 0.05), isWithin("acc", 0.05), isWithin("vel", 0.1), isWithin("acc", 0.1), ...
-    overPeople("alpha"), median(accepted.dAlpha), 'VariableNames', {'people', 'vel', 'acc', ...
+    overPeople("alpha"), median(accepted.dAlpha, 'all'), 'VariableNames', {'people', 'vel', 'acc', ...
     'velPerson', 'accPerson', 'vel5pc', 'acc5pc', 'vel10pc', 'acc10pc', 'alphaPerson', 'dAlpha'});
 end
 

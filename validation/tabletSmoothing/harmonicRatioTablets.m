@@ -11,7 +11,8 @@ function summary = harmonicRatioTablets(cookFolder, hickmanFolder)
 %   summary  one row per dataset: recordings, recordings where harmonicContent failed, people,
 %            median tracing frequency f0 (Hz), the median ratio of harmonics 1 to 4 over recordings
 %            (rec1 to rec4) and over the medians of each person (person1 to person4), and the share
-%            of recordings for which harmonicContent returns K = 1 on both axes (shareK1)
+%            of recordings for which harmonicContent returns K = 1 (shareK1; it averages the axes and
+%            returns one K)
 %
 %   The result is compared with expected/harmonicRatioTablets.csv, and any difference is an
 %   error (counts exactly, ratios within 0.01). Needs base MATLAB only.
@@ -20,7 +21,8 @@ arguments
     hickmanFolder (1,1) string {mustBeFolder}
 end
 here = fileparts(mfilename('fullpath'));
-addpath(here, fullfile(here, '..', '..', 'toolbox'));
+originalPath = addpath(here, fullfile(here, '..', '..', 'toolbox'));
+restorePath = onCleanup(@() path(originalPath));
 state = warning('off', 'all');               % short or irregular recordings warn; failures are counted below
 restore = onCleanup(@() warning(state));
 
@@ -32,15 +34,12 @@ for g = 1:2
     for r = sets{g}
         try
             [k, info] = harmonicContent(r.xy, r.fs, [], F0Band=[0.05 4]);
-            ratio = info.ratio;
-            if ~isvector(ratio)                % one column per axis: the median of the two
-                ratio = median(ratio, 1 + (size(ratio, 1) > size(ratio, 2)));
-            end
-            ratios(end + 1, :) = ratio(1:4); %#ok<AGROW>
-            K(end + 1) = max(k); %#ok<AGROW>
+            ratios(end + 1, :) = info.ratio(1:4); %#ok<AGROW>
+            K(end + 1) = k; %#ok<AGROW>
             f0(end + 1) = info.f0; %#ok<AGROW>
             people(end + 1) = r.person; %#ok<AGROW>
-        catch
+        catch failure
+            fprintf('%s, %s: %s\n', names(g), r.person, refusalId(failure));
             failed = failed + 1;
         end
     end

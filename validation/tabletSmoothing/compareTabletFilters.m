@@ -11,8 +11,9 @@ function [summary, records] = compareTabletFilters(cookFolder, hickmanFolder)
 %   1000 samples; the first 5 such recordings per person. Band: from 1 Hz or 1.5 times the tracing
 %   frequency, whichever is higher, to 58 Hz.
 %
-%   summary  one row per dataset: the number of recordings each filter described best, and the
-%            median BIC of the twice-applied average minus that of the single one
+%   summary  one row per dataset: the number of recordings each filter described best; the number
+%            in which its BIC was also at least 10 below that of the next best filter (firm_...); and
+%            the median BIC of the twice-applied average minus that of the single one
 %   records  one row per recording
 %
 %   The result is compared with expected/compareTabletFilters.csv, and any difference in the
@@ -23,7 +24,8 @@ arguments
     hickmanFolder (1,1) string {mustBeFolder}
 end
 here = fileparts(mfilename('fullpath'));
-addpath(here, fullfile(here, '..', '..', 'toolbox'));
+originalPath = addpath(here, fullfile(here, '..', '..', 'toolbox'));
+restorePath = onCleanup(@() path(originalPath));
 
 cook = centralParts(loadTabletEllipses("cook", cookFolder));
 hickman = centralParts(loadTabletEllipses("hickman", hickmanFolder));
@@ -37,7 +39,10 @@ parfor j = 1:numel(recordings)
     bic(j, :) = compareFilters(recordings(j), filters);
 end
 [~, best] = min(bic, [], 2);
-records = [table(dataset, [recordings.person]', names(best)', 'VariableNames', {'dataset', 'person', 'best'}), array2table(bic, 'VariableNames', "bic_" + names)];
+ranked = sort(bic, 2);
+isFirm = ranked(:, 2) - ranked(:, 1) >= 10;
+records = [table(dataset, [recordings.person]', names(best)', isFirm, 'VariableNames', ...
+    {'dataset', 'person', 'best', 'isFirm'}), array2table(bic, 'VariableNames', "bic_" + names)];
 
 summary = table();
 for d = unique(dataset, 'stable')'
@@ -46,13 +51,16 @@ for d = unique(dataset, 'stable')'
     for name = names
         row.(name) = nnz(mine.best == name);
     end
+    for name = names
+        row.("firm_" + name) = nnz(mine.best == name & mine.isFirm);
+    end
     row.medianBicTwiceMinusOnce = round(median(mine.bic_flat6twice - mine.bic_flat6), 1);
     summary = [summary; row]; %#ok<AGROW>
 end
 disp(summary)
 
 expected = readtable(fullfile(here, "expected", "compareTabletFilters.csv"), 'TextType', 'string');
-counts = ["recordings", "people", names];
+counts = ["recordings", "people", names, "firm_" + names];
 if ~isequal(summary.dataset, expected.dataset) || ~isequal(summary{:, counts}, expected{:, counts})
     error('compareTabletFilters:differs', 'The counts differ from expected/compareTabletFilters.csv.');
 end

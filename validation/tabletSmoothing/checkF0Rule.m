@@ -24,7 +24,8 @@ arguments
     hickmanFolder (1, 1) string {mustBeFolder}
 end
 here = fileparts(mfilename("fullpath"));
-addpath(here, fullfile(here, "..", "..", "toolbox"));
+originalPath = addpath(here, fullfile(here, "..", "..", "toolbox"));
+restorePath = onCleanup(@() path(originalPath));
 rules = ["summed", "perChannel", "finerPeak", "bestFit"];
 harmonics = [1 4];
 recordings = loadNumberedRecordings(cookFolder, hickmanFolder);
@@ -129,9 +130,7 @@ end
 function compareWithExpected(summary, file)
 %COMPAREWITHEXPECTED Stop when the result is not the stored one.
 if ~isfile(file)
-    writetable(summary, file);
-    fprintf("Wrote %s (there was none to compare with).\n", file);
-    return
+    error("checkF0Rule:noExpected", "There is no %s to compare with.", file);
 end
 expected = readtable(file, TextType="string");
 labels = ["dataset", "K", "rule", "recordings", "f0Differs", "noExponent"];

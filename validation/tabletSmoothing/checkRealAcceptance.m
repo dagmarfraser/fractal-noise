@@ -100,7 +100,7 @@ for r = 1:nReplicates
             problems(r) = "shapeNoise:noAcceptedDraw";
         end
     catch failure
-        problems(r) = string(failure.identifier);
+        problems(r) = refusalId(failure);    % anything but a documented refusal stops the run
     end
     clear restoreStream
 end

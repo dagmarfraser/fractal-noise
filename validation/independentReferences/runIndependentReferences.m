@@ -19,10 +19,15 @@ function [generators, surrogates] = runIndependentReferences(pythonExe, rscriptE
 %   al. placebo day), turned to its principal axes with the tracing frequency stripped
 %   (stripPrincipalAxes), as in tabletSmoothing/checkRealAcceptance. Methods: fftnoise (bundled),
 %   nolitsa ft and iaaft of the whole series and ft of the segment nolitsa's mismatch() picks
-%   (Python), nonlinearTseries FFTsurrogate (R), and shapeNoise (AlphaBand [1 20]). Each surrogate is
-%   compared with what it was made from (the whole series, or the segment): estimateWhittleAlpha over
-%   1-20 Hz, and the SD of the first and second differences after a zero-lag 10 Hz low-pass (velocity
-%   and acceleration noise), as in tabletSmoothing/checkSurrogateDerivatives.
+%   (Python), nonlinearTseries FFTsurrogate (R), and shapeNoise (AlphaBand [1 20]).
+%   THE COMPARISON IS NOT LIKE FOR LIKE: the other five get one draw each, whatever it looks like.
+%   shapeNoise draws up to 20 times and is scored only when it accepts a draw whose exponent is
+%   within 0.3 of the segment's, so part of its accuracy is selection; read it with the column made.
+%   The nearest like-for-like comparison is nolitsa_mismatch_ft, which also matches the ends.
+%   Each surrogate is compared with what it was made from (the whole series, or the segment):
+%   estimateWhittleAlpha over 1-20 Hz, and the SD of the first and second differences after a
+%   zero-lag 10 Hz low-pass (velocity and acceleration noise), as in
+%   tabletSmoothing/checkSurrogateDerivatives.
 %   surrogates: one row per master seed, source set, alpha and method.
 %
 %   SEEDS. Everything is run once per master seed. Each generator and cell, each reference series and
@@ -64,11 +69,11 @@ end
 if isfolder(outFolder)
     error('runIndependentReferences:exists', 'Output folder exists; move or delete it first: %s', outFolder);
 end
-mkdir(outFolder);
+checkFolders(options.CookFolder, options.HickmanFolder);
 workFolder = string(tempname);
 mkdir(workFolder);
 removeWork = onCleanup(@() rmdir(workFolder, 's'));
-writeVersions(pythonExe, rscriptExe, fullfile(outFolder, "versions.txt"));
+writeVersions(pythonExe, rscriptExe, fullfile(workFolder, "versions.txt"));
 
 % Both external scripts take the same three arguments: mode, input, output folder
 runExternal = @(mode, input, output) runBoth(pythonExe, rscriptExe, here, mode, input, output);
@@ -94,6 +99,9 @@ surrogates = summariseSurrogates(rows);
 disp(generators)
 disp(surrogates)
 
+% Made only now, so a run that failed on the way leaves nothing that blocks the next one
+mkdir(outFolder);
+copyfile(fullfile(workFolder, "versions.txt"), outFolder);
 writetable(generators, fullfile(outFolder, "generators.csv"));
 writetable(generatorManifest, fullfile(outFolder, "generatorManifest.csv"));
 writetable(surrogates, fullfile(outFolder, "surrogates.csv"));
@@ -101,10 +109,19 @@ writetable(rows, fullfile(outFolder, "surrogateRows.csv"));
 writetable(surrogateManifest, fullfile(outFolder, "surrogateManifest.csv"));
 
 if ~options.Smoke
+    hasTablets = options.CookFolder ~= "";
     checkExpected(generators, fullfile(here, "expected", "runIndependentReferences_generators.csv"), ...
-        ["master", "series", "refused"], ["medianBias", "sd"], 0.02);
+        ["master", "generator", "alpha", "fs", "N", "series", "refused"], ["medianBias", "sd"], 0.02, hasTablets);
     checkExpected(surrogates, fullfile(here, "expected", "runIndependentReferences_surrogates.csv"), ...
-        ["master", "sources", "made"], ["medianDAlpha", "within03", "vel5pc", "acc5pc"], 0.02);
+        ["master", "set", "alpha", "method", "sources", "made"], ...
+        ["medianDAlpha", "within03", "vel", "acc", "vel5pc", "acc5pc"], 0.02, hasTablets);
+end
+end
+
+function checkFolders(cookFolder, hickmanFolder)
+% Both data folders or neither
+if (cookFolder == "") ~= (hickmanFolder == "")
+    error('runIndependentReferences:oneFolder', 'Give both CookFolder and HickmanFolder, or neither.');
 end
 end
 
@@ -126,12 +143,14 @@ for i = 1:height(manifest)
         X = readmatrix(fullfile(seriesFolder, job.file));
     end
     alphas = NaN(1, job.series);
+    problems = strings(1, job.series);
     for j = 1:job.series
-        alphas(j) = whittleOrNaN(X(:, j), job.fs);
+        [alphas(j), problems(j)] = whittleOrNaN(X(:, j), job.fs);
     end
     scores = [scores; job(1, ["master", "generator", "alpha", "fs", "N", "series"]), ...
         table(nnz(isnan(alphas)), median(alphas, 'omitnan') - job.alpha, std(alphas, 'omitnan'), ...
-        'VariableNames', {'refused', 'medianBias', 'sd'})]; %#ok<AGROW>
+        strjoin(unique(problems(problems ~= "")), "; "), ...
+        'VariableNames', {'refused', 'medianBias', 'sd', 'problem'})]; %#ok<AGROW>
 end
 end
 
@@ -198,7 +217,7 @@ end
 function sources = tabletSources(cookFolder, hickmanFolder, isSmoke)
 % Both axes of every public recording, or none without the two folders
 sources = emptySources();
-if cookFolder == "" || hickmanFolder == ""
+if cookFolder == ""
     return
 end
 recordings = loadNumberedRecordings(cookFolder, hickmanFolder);
@@ -273,6 +292,7 @@ methods = ["fftnoise", "nolitsa_ft", "nolitsa_iaaft", "nolitsa_mismatch_ft", ...
 rows = table();
 for method = methods
     original = source.x;                     % what the surrogate was made from
+    problem = "";
     switch method
         case "fftnoise"
             [~, restoreStream] = setCellStream(master, source.set, source.person, source.recording, ...
@@ -280,45 +300,52 @@ for method = methods
             surrogate = fftnoise(fft(source.x), 1);
             clear restoreStream
         case "shapeNoise"
-            [surrogate, original] = shapeNoiseOrEmpty(master, source);
+            [surrogate, original, problem] = shapeNoiseOrEmpty(master, source);
         case "nolitsa_mismatch_ft"
             original = source.x(segment(1):segment(2));
             surrogate = readmatrix(fullfile(surrogateFolder, method, file));
         otherwise
             surrogate = readmatrix(fullfile(surrogateFolder, method, file));
     end
-    scores = compareWithOriginal(surrogate(:), original, source.fs);
+    scores = compareWithOriginal(surrogate(:), original, source.fs, problem);
     rows = [rows; table(master, method, source.set, source.person, source.recording, source.axis, ...
         source.alpha, 'VariableNames', {'master', 'method', 'set', 'person', 'recording', 'axis', ...
         'alpha'}), scores]; %#ok<AGROW>
 end
 end
 
-function [surrogate, original] = shapeNoiseOrEmpty(master, source)
+function [surrogate, original, problem] = shapeNoiseOrEmpty(master, source)
 % Replicate 1, the same draw as in checkRealAcceptance. Empty when shapeNoise makes no surrogate.
 [~, restoreStream] = setCellStream(master, source.set, source.person, source.recording, source.axis, 1); %#ok<ASGLU>
 surrogate = [];
 original = [];
+problem = "shapeNoise:noAcceptedDraw";
 try
     [candidate, info] = shapeNoise(source.x, source.fs, [], AlphaBand=[1 20]);
-catch
+catch failure
+    problem = refusalId(failure);            % anything but a documented refusal stops the run
     return
 end
 if info.accepted
+    problem = "";
     surrogate = candidate;
     original = source.x(info.i0:info.i1);
 end
 end
 
-function scores = compareWithOriginal(surrogate, original, fs)
-% made is false when there is no surrogate, or when the estimator refuses it or its original
-scores = table(false, NaN, NaN, NaN, NaN, 'VariableNames', {'made', 'alphaSource', 'dAlpha', 'vel', 'acc'});
+function scores = compareWithOriginal(surrogate, original, fs, problem)
+% made is false when there is no surrogate, or when the estimator refuses it or its original; problem
+% then holds the error id
+scores = table(false, NaN, NaN, NaN, NaN, problem, ...
+    'VariableNames', {'made', 'alphaSource', 'dAlpha', 'vel', 'acc', 'problem'});
 if isempty(surrogate)
     return
 end
-alphaOriginal = whittleOrNaN(original, fs);
-alphaSurrogate = whittleOrNaN(surrogate, fs);
+[alphaOriginal, problemOriginal] = whittleOrNaN(original, fs);
+[alphaSurrogate, problemSurrogate] = whittleOrNaN(surrogate, fs);
 if isnan(alphaOriginal) || isnan(alphaSurrogate)
+    problems = [problemOriginal, problemSurrogate];
+    scores.problem = strjoin(unique(problems(problems ~= "")), "; ");
     return
 end
 [b, a] = butter(2, 10 / (fs / 2));
@@ -331,11 +358,13 @@ scores.vel = std(diff(smoothSurrogate)) / std(diff(smoothOriginal));
 scores.acc = std(diff(smoothSurrogate, 2)) / std(diff(smoothOriginal, 2));
 end
 
-function alpha = whittleOrNaN(x, fs)
+function [alpha, problem] = whittleOrNaN(x, fs)
+problem = "";
 try
     alpha = estimateWhittleAlpha(x, fs, 1, 20);
-catch
+catch failure
     alpha = NaN;
+    problem = refusalId(failure);            % anything but a documented refusal stops the run
 end
 end
 
@@ -354,10 +383,16 @@ for k = unique(key, 'stable')'
 end
 end
 
-function checkExpected(result, file, counts, values, tolerance)
-% Counts must be equal; values within the tolerance, or both NaN. Other package versions may differ.
+function checkExpected(result, file, labels, values, tolerance, hasTablets)
+% Labels and counts must be equal; values within the tolerance, or both NaN. Other package versions
+% may differ. Without the tablet recordings only the synthetic rows are compared.
 expected = readtable(file, 'TextType', 'string');
-isSame = height(result) == height(expected) && isequal(result{:, counts}, expected{:, counts});
+if ~hasTablets && ismember("set", labels)
+    expected = expected(expected.set == "exact reference", :);
+    fprintf('No tablet recordings given: only the synthetic rows are compared.\n');
+end
+isSame = height(result) == height(expected) && all(arrayfun(@(name) ...
+    isequaln(result.(name), expected.(name)), labels));
 if isSame
     found = result{:, values};
     wanted = expected{:, values};
