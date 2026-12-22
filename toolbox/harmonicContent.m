@@ -26,7 +26,8 @@ function [K, info] = harmonicContent(x, fs, f0, options)
 %          averaged over channels.
 %   fs   - Sampling rate in cycles per unit time (any consistent unit).
 %   f0   - Fundamental frequency (> 0), or [] to estimate it (F0Band required).
-%   F0Band - [fLow fHigh] for the estimate, as in harmonicTemplate.
+%   F0Band - [fLow fHigh] for the estimate: the highest peak in this band of the channels' power
+%            spectra added together (see FINDING F0 in the harmonicTemplate help).
 %   Cut    - Ratio threshold (default 2).
 %   Kmax   - Highest harmonic examined (default 20; reduced so that (Kmax + 0.5) f0 < fs/2).
 %

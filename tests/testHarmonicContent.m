@@ -68,6 +68,18 @@ classdef testHarmonicContent < matlab.unittest.TestCase
             good = testHarmonicContent.drawing(3, 61);
             testCase.verifyWarningFree(@() harmonicContent(good, 100, [], F0Band=[0.8 1.6]));
         end
+        function testF0IsThePeakOfTheSummedSpectrum(testCase)
+            rng(81);  t = (0:1/100:60)';  noise = 0.05 * randn(numel(t), 2);
+            % The stronger channel decides; the mean of the two peaks (1.05) would be in neither.
+            x = [2 * sin(2 * pi * 1.0 * t), sin(2 * pi * 1.1 * t)] + noise;
+            [~, info] = harmonicContent(x, 100, [], F0Band=[0.5 3]);
+            testCase.verifyEqual(info.f0, 1.0, AbsTol=0.02);
+            % A frequency both channels share wins over a slightly larger peak in one of them.
+            shared = 0.9 * sin(2 * pi * 1.5 * t);
+            x = [sin(2 * pi * 1.0 * t) + shared, sin(2 * pi * 2.0 * t) + shared] + noise;
+            [~, info] = harmonicContent(x, 100, [], F0Band=[0.5 3]);
+            testCase.verifyEqual(info.f0, 1.5, AbsTol=0.02);
+        end
         function testMonthlyUnits(testCase)
             rng(3);  t = (0:1/12:60)';  x = 5 * sin(2 * pi * t) + 1.5 * sin(4 * pi * t + 1) + randn(size(t)) * 0.3;
             testCase.verifyEqual(harmonicContent(x, 12, 1), 2);

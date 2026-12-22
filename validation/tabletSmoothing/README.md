@@ -52,18 +52,19 @@ plotTabletSpectra(cookFolder, hickmanFolder, "tabletSpectra.png");   % the figur
 listFilterDips()                                                     % filter theory, no data
 testFitSmoothedSpectrum()                                            % simulated recordings, about 20 minutes
 harmonicRatioTablets(cookFolder, hickmanFolder);                     % harmonics
+checkF0Rule(cookFolder, hickmanFolder);                              % how f0 is found, under a minute
 checkSurrogateDerivatives(cookFolder, hickmanFolder);                % surrogates, about 17 minutes
 checkRealAcceptance(cookFolder, hickmanFolder);                      % acceptance per axis, about 4 minutes
 checkTemperatureControl()                                            % temperature control, about 1 minute, data in the toolbox
 ```
 
-Times are for 10 parallel workers. `compareTabletFilters`, `harmonicRatioTablets`, `checkSurrogateDerivatives` and `checkRealAcceptance` stop with an error if their results differ from the file of the same name in `expected/`. `loadTabletEllipses` also reads the other group of each study (`Group="ASD"` or `"HALO"`); nothing here reports them. Needs base MATLAB only, except `checkSurrogateDerivatives`, which needs Signal Processing Toolbox; the Parallel Computing Toolbox is optional.
+Times are for 10 parallel workers. `compareTabletFilters`, `harmonicRatioTablets`, `checkF0Rule`, `checkSurrogateDerivatives` and `checkRealAcceptance` stop with an error if their results differ from the file of the same name in `expected/`. `loadTabletEllipses` also reads the other group of each study (`Group="ASD"` or `"HALO"`); nothing here reports them. Needs base MATLAB only, except `checkSurrogateDerivatives`, which needs Signal Processing Toolbox; the Parallel Computing Toolbox is optional.
 
 ## Random numbers
 
 Every random draw on the recordings has its own stream of the `threefry4x64_20` generator, set by the dataset, person, recording, kind of draw and repeat (`setCellStream`), so no result depends on the order of the run or the number of workers. `checkRealAcceptance` and `checkSurrogateDerivatives` repeat everything 200 times with one master seed and 50 times with each of two others, report the seeds separately, and write the substream of every draw to a manifest.
 
-## Two more checks on the same recordings
+## Three more checks on the same recordings
 
 These use every ellipse recording loaded (94 and 359) and the whole recording, not the central part.
 
@@ -71,10 +72,12 @@ These use every ellipse recording loaded (94 and 359) and the whole recording, n
 
 | Dataset | Harmonic 1 | Harmonic 2 | Harmonic 3 |
 |---|---|---|---|
-| Cook et al., controls | 15.8 | 1.3 | 1.2 |
+| Cook et al., controls | 15.8 | 1.2 | 1.1 |
 | Hickman et al., placebo | 16.0 | 1.4 | 1.1 |
 
 Only the tracing frequency rises clearly above the noise, which is why the scripts here strip K = 1.
+
+**Does it matter how the tracing frequency is found?** `harmonicTemplate` adds the power spectra of the two axes and takes the highest peak. `checkF0Rule` compares three other rules on every recording. Taking the peak of each axis separately (the rule before v2.1.0) gives another f0 in 22 of 94 and 97 of 359 recordings; the exponent of the residual changes by a median of 0, with the 5th to 95th percentile within 0.04. Searching for the exact peak between the grid points changes it as little (within 0.05). Choosing the f0 that leaves the smallest residual takes out a further 4 to 7% of the residual variance (median) without changing the exponent (median 0.000; 5th to 95th percentile within 0.10), so it is not done.
 
 **Do the surrogates keep the velocity and acceleration noise?** `checkSurrogateDerivatives` makes `shapeNoiseWrapper` surrogates of every recording with K = 1, 2 and 4, 300 times each, low-passes surrogate and residual at 10 Hz, and divides the standard deviation of their first and second differences. With K = 1 a surrogate was made on both axes for 93 of 94 and 336 of 359 recordings (medians over the repeats; ranges 92 to 94 and 326 to 343). The median ratio was 1.00 for velocity and acceleration in both datasets. Every velocity ratio was within 5% of 1, and so was every acceleration ratio of the controls. For the placebo day, 40 of 100,910 acceleration ratios (0.04%) were outside 5% with K = 1 and 189 of 102,476 (0.18%) with K = 4; all were within 10%. The surrogate keeps the amplitude spectrum of its segment, so ratios near 1 are nearly certain by construction: they show that joining the ends of the segment does no harm. The comparison is with the segment each surrogate was built from, not the whole recording.
 

@@ -5,11 +5,16 @@
 
 ## v2.1.0 -- 2026-12-22
 
-Three results change: `sigmaEst` of `estimateIRASA`, its estimates from a series whose mean is not zero, and which samples `harmonicTemplate` returns with `Crop=false` or `EndAnchored=false`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
+Four results change: `f0` when it is estimated from two or more channels, `sigmaEst` of `estimateIRASA`, its estimates from a series whose mean is not zero, and which samples `harmonicTemplate` returns with `Crop=false` or `EndAnchored=false`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
 
 - `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
   119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
   120 is not affected; with a smaller `MinLength`, segments of 100 to 119 samples now end in `shapeNoise:segmentAlpha`.
+- `harmonicTemplate` and `harmonicContent` estimate `f0` (when you give `F0Band`) from the power spectra of all channels added together. Before, the
+  channels' own peaks were averaged when they agreed within 20%, and otherwise the larger peak decided, so `f0` could fall between two peaks. One
+  channel gives the same `f0` as before. On the 453 public tablet recordings the choice moves `f0` in 119, by at most two steps of the
+  frequency grid in 110 of them, and the exponent of the residual by a median of 0 (5th to 95th percentile within 0.04; new
+  `validation/tabletSmoothing/checkF0Rule`).
 - `sigmaEst` of `estimateIRASA` was sqrt(2) times (about 1.41) too large. It is now the square root of the integral of the one-sided spectrum, so it is
   close to the SD of steep noise. If you used the old value as the size of simulated noise, that noise was 1.41 times too large. The exponent is not
   affected. `Resampling="legacy"` keeps the old value, to reproduce earlier results.

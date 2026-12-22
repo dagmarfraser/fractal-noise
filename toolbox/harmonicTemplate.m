@@ -16,14 +16,19 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %   repeat with several K if a result moves with K. harmonicContent shows how many harmonics stand
 %   above the noise in your record.
 %
+%   FINDING F0: the highest spectral peak is the standard first estimate of a frequency (Rife &
+%   Boorstyn 1974; Quinn & Thomson 1991). Adding the channels first is our own extension. There is
+%   no finer search around the peak: on real drawing it did not change the exponent
+%   (validation/tabletSmoothing/checkF0Rule.m).
+%
 % INPUTS:
 %   x    - Real N-by-C matrix (one column per channel) or a vector; finite.
 %   fs   - Sampling rate, in cycles per unit of time (f0 and F0Band use the same unit).
 %   f0   - Fundamental frequency (> 0), one value for all channels, or [] to estimate it.
 %   K    - Number of harmonics (positive integer; K f0 must be below fs/2).
-%   F0Band      - [fLow fHigh], required when f0 is []: the highest spectral peak in this band
-%                 is taken. If the channels agree within 20% their mean is used, else the channel
-%                 with the larger peak. Keep the band narrow around the expected frequency: on
+%   F0Band      - [fLow fHigh], required when f0 is []: the power spectra of the channels are
+%                 added and the highest peak in this band is taken (see FINDING F0). Keep the
+%                 band narrow around the expected frequency: on
 %                 steep noise the highest value can be the low edge of the band, which is not a
 %                 peak. A warning says when the value used is exactly at an edge, but on such
 %                 noise it can also lie just inside: look at the spectrum.
@@ -53,6 +58,12 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %   t = (0:1/100:30)';
 %   x = 3*sin(2*pi*0.5*t) + 0.05*cumsum(randn(size(t)));
 %   resid = harmonicTemplate(x, 100, 0.5, 1);        % the 0.5 Hz fundamental removed
+%
+% REFERENCES FOR F0:
+%   Rife, D. C., & Boorstyn, R. R. (1974). IEEE Transactions on Information Theory, 20(5),
+%     591-598. https://doi.org/10.1109/TIT.1974.1055282
+%   Quinn, B. G., & Thomson, P. J. (1991). Biometrika, 78(1), 65-74.
+%     https://doi.org/10.1093/biomet/78.1.65
 %
 % RELATED METHODS:
 %   Young, P. C., Pedregal, D. J., & Tych, W. (1999). Dynamic harmonic regression. Journal of
