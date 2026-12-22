@@ -10,6 +10,7 @@ No change to what any function computes. One new warning.
 - `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
   119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
   120 is not affected; with a smaller `MinLength`, segments of 100 to 119 samples now end in `shapeNoise:segmentAlpha`.
+- `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
 - New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and
   said nothing. `shapeNoise` passes the warning on for its segment. The estimates are the same, and `PeakCheck=false` silences it.
 - New warning `shapeNoise:peakCheckNotRun`. When you gave a target alpha and the exponent of the segment could not be estimated, the peak check did not run

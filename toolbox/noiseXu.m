@@ -54,8 +54,7 @@ function noise = noiseXu(N, alpha, amplitude, fs, options)
 % NOTES:
 %   - No alpha-range validation is enforced here by design: this is a
 %     stress-test-capable generator.
-%     Numerical breakdown (NaN/Inf) is the empirical failure signal and
-%     is the caller's responsibility to catch.
+%     If the numbers overflow, it stops with the error noiseXu:nonFinite.
 %   - amplitude=0 returns an exact zero vector, not a degenerate
 %     near-zero-variance draw.
 %   - fs is accepted but unused in the generation maths.
@@ -108,6 +107,10 @@ else
 end
 
 noise = noise(:);
+if any(~isfinite(noise))
+    error("noiseXu:nonFinite", ...
+        "The noise has NaN or Inf values: alpha = %g is too large for N = %d.", alpha, N);
+end
 
 end
 

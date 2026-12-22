@@ -129,6 +129,8 @@ M = [
  mk("X1", "noiseXu", NX, "exponent halved (d = alpha/4)", "d = alpha / 2;", "d = alpha / 4;")
  mk("X2", "noiseXu", NX, "Phi ignored in the recursion", "h = phi .* (k + d - 1) ./ k;", "h = (k + d - 1) ./ k;")
  mk("X3", "noiseXu", NX, "output not rescaled to the amplitude", "noise = noise * (amplitude / currentStd);", "noise = noise * amplitude;")
+ mk("X5", "noiseXu", NX, "amplitude ignored", "noise = noise * (amplitude / currentStd);", "noise = noise / currentStd;")
+ mk("X6", "noiseXu", NX, "overflow returned as NaN", "if any(~isfinite(noise))", "if false")
  mk("X4", "noiseXu", NX, "default Phi 1 instead of 0.99", "mustBeLessThanOrEqual(options.Phi, 1)} = 0.99", "mustBeLessThanOrEqual(options.Phi, 1)} = 1")
  mk("A1", "estimateWhittleAlpha", WA, "differencing order one too low", "orderFromDFA = floor((info.alphaDFA + 1) / 2);", "orderFromDFA = floor((info.alphaDFA - 1) / 2);")
  mk("A2", "estimateWhittleAlpha", WA, "Hann taper dropped", "hann = 0.5 * (1 - cos(2 * pi * sample / N));", "hann = ones(N, 1);")
