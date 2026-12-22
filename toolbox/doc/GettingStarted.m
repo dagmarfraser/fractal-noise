@@ -19,7 +19,7 @@ fprintf("Generated %d samples, std=%.3f (target 1.5)\n", numel(n), std(n));
 fprintf("Recovered alpha=%.3f (target 2.0)\n", alphaEst);
 fprintf("Noise magnitude sigma=%.3f\n", sigmaEst);
 %%
-%[text] Note `sigmaEst` integrates the fractal PSD from the lowest frequency up to `fs/(2*max(Hset))` (not restricted to the `[fLow, fHigh]` band used for the alpha fit), so it won't generally equal the generator's amplitude parameter exactly -- it's a spectral-magnitude estimate, not a reconstruction of the original time-domain standard deviation. Use `std()` directly on your signal if you want the latter.
+%[text] Note `sigmaEst` integrates the fractal PSD from the lowest frequency up to `fs/(2*max(Hset))` (not restricted to the `[fLow, fHigh]` band used for the alpha fit), so it is close to the standard deviation of steep noise like this and below that of shallow noise. Use `std()` on your signal if you want its standard deviation.
 %[text] Ask for a second opinion from FieldTrip (if installed) with `CompareFieldTrip=true`:
 [~, ~, ~, ~, ftInfo] = estimateIRASA(n, 60, 1.0, 15.0, CompareFieldTrip=true);
 if ftInfo.available

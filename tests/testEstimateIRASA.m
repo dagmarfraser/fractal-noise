@@ -224,10 +224,38 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
         end
 
         function testSigmaOfUnitWhiteNoise(testCase)
-            % Known answer: for white noise of unit SD the scale-free part is all of it, so sigmaEst is about 1.
-            rng(6);  [a, s] = estimateIRASA(randn(20000, 1), 100, 1, 20);
-            testCase.verifyEqual(s, 1, "AbsTol", 0.05);
+            % The valid band stops at 1/1.9 of fs/2, so it holds that share of the variance of white noise.
+            rng(6);
+            x = randn(20000, 1);
+            [a, s] = estimateIRASA(x, 100, 1, 20);
+            testCase.verifyEqual(s, sqrt(1 / 1.9), "AbsTol", 0.03);
             testCase.verifyEqual(a, 0, "AbsTol", 0.1);
+        end
+
+        function testSigmaIsTheStandardDeviationOfSteepNoise(testCase)
+            % Steep noise has almost all its power inside the valid band, so sigmaEst must be close to std(x), whatever the
+            % size of x. White noise cannot show an error of sqrt(2), because the part of its band that is missing hides it.
+            for method = ["pmtm", "welch"]
+                for alpha = [2, 3]
+                    ratio = NaN(20, 1);
+                    for r = 1:20
+                        rng(100 * alpha + r);
+                        x = noiseXu(3000, alpha, 2.5, 240);
+                        [~, s] = estimateIRASA(x, 240, 1, 20, PSD=method);
+                        ratio(r) = s / std(x);
+                    end
+                    testCase.verifyEqual(median(ratio), 1, "AbsTol", 0.15, method + ", alpha " + alpha);
+                end
+            end
+        end
+
+        function testLegacySigmaIsUnchanged(testCase)
+            % "legacy" keeps the v1.x value, sqrt(2) times the square root of the integral.
+            rng(8);
+            x = noiseXu(3000, 2, 1, 240);
+            [~, s, power, frequency] = estimateIRASA(x, 240, 1, 20, Resampling="legacy");
+            valid = ~isnan(power) & power > 0;
+            testCase.verifyEqual(s, sqrt(2 * trapz(frequency(valid), power(valid))), "RelTol", 1e-12);
         end
 
         function testPeakLeavesNoHumpInFractalSpectrum(testCase)

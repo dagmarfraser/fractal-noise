@@ -5,11 +5,14 @@
 
 ## v2.1.0 -- 2026-12-22
 
-No change to what any function computes. One new warning.
+One result changes: `sigmaEst` of `estimateIRASA`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
 
 - `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
   119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
   120 is not affected; with a smaller `MinLength`, segments of 100 to 119 samples now end in `shapeNoise:segmentAlpha`.
+- `sigmaEst` of `estimateIRASA` was sqrt(2) times (about 1.41) too large. It is now the square root of the integral of the one-sided spectrum, so it is
+  close to the SD of steep noise. If you used the old value as the size of simulated noise, that noise was 1.41 times too large. The exponent is not
+  affected. `Resampling="legacy"` keeps the old value, to reproduce earlier results.
 - `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
 - New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and
   said nothing. `shapeNoise` passes the warning on for its segment. The estimates are the same, and `PeakCheck=false` silences it.

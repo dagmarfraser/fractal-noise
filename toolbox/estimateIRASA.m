@@ -41,9 +41,10 @@ function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA( .
 %
 % OUTPUTS:
 %   alphaEst - Spectral exponent, S(f) ~ f^(-alphaEst). NaN with fewer than 3 usable bins.
-%   sigmaEst - Noise magnitude, sqrt(2 * integral of pFractal) over all its valid bins, not only
-%              the fitting band. The bins stop below fs/(2*max(Hset)), and it is a spectral
-%              measure, so do not expect it to equal std(x).
+%   sigmaEst - Noise magnitude: the SD of the power-law part, sqrt(integral of pFractal) over all
+%              its valid bins, not only the fitting band. The bins stop below fs/(2*max(Hset)), so
+%              it is close to the SD of steep noise and below that of shallow noise (0.73 of it
+%              for white noise). Under "legacy" it is sqrt(2) times larger, as in v1.x.
 %   pFractal - Power-law part of the spectrum, linear units, same length as fVec. NaN from
 %              fs/(2*max(Hset)) upwards, where the resampled copies hold no signal.
 %   fVec     - Frequency axis, Hz.
@@ -123,7 +124,7 @@ alphaEst = fitExponent(fVec, pFractal, fLow, fHigh);
 if isnan(alphaEst)
     sigmaEst = NaN;
 else
-    sigmaEst = noiseMagnitude(fVec, pFractal);
+    sigmaEst = noiseMagnitude(fVec, pFractal, options.Resampling);
 end
 
 %% Optional comparisons
@@ -232,10 +233,15 @@ fitted = polyfit(log10(frequency(usable)), log10(power(usable)), 1);
 alpha = -fitted(1);
 end
 
-function sigma = noiseMagnitude(frequency, power)
-%NOISEMAGNITUDE sqrt(2 * integral of the spectrum) over every valid bin.
+function sigma = noiseMagnitude(frequency, power, resampling)
+%NOISEMAGNITUDE Square root of the integral of the spectrum over every valid bin.
+%   The spectrum is one-sided, so its integral is the variance. Versions before 2.1.0 doubled it;
+%   "legacy" still does, to reproduce earlier results.
 valid = ~isnan(power) & power > 0;
-variance = trapz(frequency(valid), power(valid)) * 2;
+variance = trapz(frequency(valid), power(valid));
+if resampling == "legacy"
+    variance = 2 * variance;
+end
 sigma = sqrt(max(variance, 0));
 end
 
