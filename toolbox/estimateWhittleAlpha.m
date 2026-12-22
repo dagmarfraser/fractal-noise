@@ -123,7 +123,7 @@ for j = 1:kUsed
 end
 
 %% 3. Tapered periodogram in the band, with the effect of differencing undone
-[power, frequency] = hannPeriodogram(differenced, fs);
+[powerDensity, frequency] = hannPeriodogram(differenced, fs);
 inBand = frequency >= fLow & frequency <= fHigh & frequency < fs/2;
 info.nBins = nnz(inBand);
 if info.nBins < 10
@@ -133,7 +133,7 @@ if info.nBins < 10
 end
 lambda = 2 * pi * frequency(inBand) / fs;            % radians per sample
 differencingGain = (2 - 2 * cos(lambda)).^kUsed;     % |1 - exp(-i*lambda)|^(2k)
-bandPower = power(inBand) ./ differencingGain;
+bandPower = powerDensity(inBand) ./ differencingGain;
 
 %% 4. Local Whittle fit (Robinson 1995, written for alpha = 2H - 1)
 objective = @(alpha) log(mean(lambda.^alpha .* bandPower)) - alpha * mean(log(lambda));
@@ -169,17 +169,17 @@ if exitFlag ~= 1 || onBound
 end
 end
 
-function [power, frequency] = hannPeriodogram(x, fs)
+function [powerDensity, frequency] = hannPeriodogram(x, fs)
 %HANNPERIODOGRAM Periodogram of x with a Hann taper, at all N Fourier frequencies.
 N = numel(x);
 sample = (0:N - 1)';
 hann = 0.5 * (1 - cos(2 * pi * sample / N));
 tapered = (x - mean(x)) .* hann;
-power = abs(fft(tapered)).^2 / sum(hann.^2);
+powerDensity = abs(fft(tapered)).^2 / sum(hann.^2);
 frequency = sample * fs / N;
 end
 
-function [ratio, threshold, peakHz, nTested] = findNarrowPeak(power, frequency, falseAlarm)
+function [ratio, threshold, peakHz, nTested] = findNarrowPeak(powerDensity, frequency, falseAlarm)
 %FINDNARROWPEAK The bin that stands out most from its neighbours, in a flattened spectrum.
 %   Each bin is divided by the mean of up to 12 bins either side, leaving out its 2 nearest on
 %   each side because a Hann taper spreads a sine over 3 bins. Without a peak the bins are
@@ -192,7 +192,7 @@ reach = 12;
 gap = 2;
 fewestNeighbours = 8;
 
-nBins = numel(power);
+nBins = numel(powerDensity);
 ratios = NaN(nBins, 1);
 nNeighbours = zeros(nBins, 1);
 for j = 1:nBins
@@ -200,7 +200,7 @@ for j = 1:nBins
     above = j + gap + 1:min(nBins, j + reach);
     neighbours = [below, above];
     if numel(neighbours) >= fewestNeighbours
-        ratios(j) = power(j) / mean(power(neighbours));
+        ratios(j) = powerDensity(j) / mean(powerDensity(neighbours));
         nNeighbours(j) = numel(neighbours);
     end
 end

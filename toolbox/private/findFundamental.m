@@ -39,8 +39,8 @@ time = (0:nSamples - 1)' / fs;
 trend = [ones(nSamples, 1), time];
 centred = x - mean(x, 1);
 detrended = centred - trend * (trend \ centred);
-power = sum(abs(fft(detrended, nFft)) .^ 2, 2);       % added over channels
-[~, best] = max(power(inBand));
+summedPower = sum(abs(fft(detrended, nFft)) .^ 2, 2);       % added over channels
+[~, best] = max(summedPower(inBand));
 f0 = frequency(inBand(best));
 
 % On steep noise the highest value is simply the low edge of the band, not a peak

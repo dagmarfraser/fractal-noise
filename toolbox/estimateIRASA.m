@@ -207,42 +207,42 @@ end
 spectrum = struct("frequency", frequency, "rawPower", rawPower, "fractalPower", fractalPower);
 end
 
-function power = divideByGain(power, gain)
+function powerDensity = divideByGain(powerDensity, gain)
 %DIVIDEBYGAIN Undo the effect of differencing; NaN where the gain is zero (at 0 Hz).
 gain(gain == 0) = NaN;                               % exactly zero, only at 0 Hz
-power = power ./ gain;
+powerDensity = powerDensity ./ gain;
 end
 
-function [power, frequency] = powerSpectrum(x, fs, method, welchLength)
+function [powerDensity, frequency] = powerSpectrum(x, fs, method, welchLength)
 %POWERSPECTRUM Multitaper or Welch spectrum. welchLength is the Welch segment, in samples.
 x = x(:);
 if method == "pmtm"
-    [power, frequency] = pmtm(x, 4, [], fs);
+    [powerDensity, frequency] = pmtm(x, 4, [], fs);
 else
     segmentLength = min(numel(x), welchLength);
     window = hann(segmentLength, "periodic");
     nFft = max(256, 2 ^ nextpow2(segmentLength));
-    [power, frequency] = pwelch(x, window, floor(segmentLength / 2), nFft, fs);
+    [powerDensity, frequency] = pwelch(x, window, floor(segmentLength / 2), nFft, fs);
 end
 end
 
-function alpha = fitExponent(frequency, power, fLow, fHigh)
+function alpha = fitExponent(frequency, powerDensity, fLow, fHigh)
 %FITEXPONENT Minus the log-log slope over [fLow, fHigh]; NaN with fewer than 3 usable bins.
-usable = frequency >= fLow & frequency <= fHigh & ~isnan(power) & power > 0;
+usable = frequency >= fLow & frequency <= fHigh & ~isnan(powerDensity) & powerDensity > 0;
 if sum(usable) < 3
     alpha = NaN;
     return
 end
-fitted = polyfit(log10(frequency(usable)), log10(power(usable)), 1);
+fitted = polyfit(log10(frequency(usable)), log10(powerDensity(usable)), 1);
 alpha = -fitted(1);
 end
 
-function sigma = noiseMagnitude(frequency, power, resampling)
+function sigma = noiseMagnitude(frequency, powerDensity, resampling)
 %NOISEMAGNITUDE Square root of the integral of the spectrum over every valid bin.
 %   The spectrum is one-sided, so its integral is the variance. Versions before 2.1.0 doubled it;
 %   "legacy" still does, to reproduce earlier results.
-valid = ~isnan(power) & power > 0;
-variance = trapz(frequency(valid), power(valid));
+valid = ~isnan(powerDensity) & powerDensity > 0;
+variance = trapz(frequency(valid), powerDensity(valid));
 if resampling == "legacy"
     variance = 2 * variance;
 end

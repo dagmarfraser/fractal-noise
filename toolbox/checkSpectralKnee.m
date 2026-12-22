@@ -107,9 +107,9 @@ else
 end
 
 %% IRASA spectrum
-[~, ~, power, frequency] = estimateIRASA(resid - mean(resid), fs, fWideLow, fHigh, ...
+[~, ~, powerDensity, frequency] = estimateIRASA(resid - mean(resid), fs, fWideLow, fHigh, ...
     Hset=options.Hset, Resampling=options.Resampling);
-hasPower = ~isnan(power) & power > 0;
+hasPower = ~isnan(powerDensity) & powerDensity > 0;
 
 %% Power law in the standard band, for reference
 inStandardBand = hasPower & frequency >= fBandLow & frequency <= fHigh;
@@ -118,7 +118,7 @@ if sum(inStandardBand) < 3
         "Fewer than 3 valid PSD bins in the standard fitting band " + ...
         "[" + fBandLow + ", " + fHigh + "] Hz -- cannot fit alphaStd.");
 end
-standard = fitPowerLaw(frequency(inStandardBand), log10(power(inStandardBand)));
+standard = fitPowerLaw(frequency(inStandardBand), log10(powerDensity(inStandardBand)));
 
 %% Power law against knee, in the wide band
 inWideBand = hasPower & frequency >= fWideLow & frequency <= fHigh;
@@ -128,7 +128,7 @@ if sum(inWideBand) < 5
         "[" + fWideLow + ", " + fHigh + "] Hz -- cannot fit the knee model.");
 end
 wideFrequency = frequency(inWideBand);
-wideLogPower = log10(power(inWideBand));
+wideLogPower = log10(powerDensity(inWideBand));
 wide = fitPowerLaw(wideFrequency, wideLogPower);
 kneeStartsHz = unique([fWideLow, sqrt(fWideLow * fHigh), fBandLow, options.ExtraKneeStarts]);
 knee = fitKnee(wideFrequency, wideLogPower, wide, kneeStartsHz);
