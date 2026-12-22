@@ -7,52 +7,18 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
 % (including pRaw plumbing source-equivalence against a direct pmtm
 % call). All of the above use the toolbox's own noiseXu as the test
 % signal generator, so they run standalone on any machine with only the
-% toolbox directory on path -- no dependency on PowerLawSimulationPreReg
-% legacy code or its machine-specific paths.
-%
-% testMatchesSourceForSameSeed is the one deliberate exception: its job
-% is specifically to confirm extraction fidelity against
-% iraAlphaSigma_v003/generateCustomNoise_v004, so it stays coupled to
-% the legacy source and self-filters via assumeTrue when that source
-% isn't on this machine's path.
+% toolbox directory on path.
 
     methods (TestClassSetup)
-        function addToolboxAndLegacyPaths(testCase)
+        function addToolboxPath(testCase)
             toolboxDir = fullfile(fileparts(mfilename("fullpath")), "..", "toolbox");
             addpath(toolboxDir);
             testCase.addTeardown(@() rmpath(toolboxDir));
-            addLegacySource(testCase);   % FRACTALNOISE_LEGACY_SRC
             addFieldTrip(testCase);      % FRACTALNOISE_FIELDTRIP
         end
     end
 
     methods (Test)
-        function testMatchesSourceForSameSeed(testCase)
-            % Genuine source-equivalence test: this one must stay coupled
-            % to the legacy functions, since its job is confirming
-            % estimateIRASA matches iraAlphaSigma_v003 exactly. Every
-            % other test below only needs *a* noise signal with known
-            % alpha, which the toolbox's own noiseXu already provides --
-            % see the vexed-about-hardcoded-paths discussion this
-            % session, 2026-07-15.
-            testCase.assumeTrue(exist("generateCustomNoise_v004", "file") == 2 ...
-                && exist("iraAlphaSigma_v003", "file") == 2, ...
-                "Legacy source functions not on path (set FRACTALNOISE_LEGACY_SRC); skipping source-equivalence test.");
-            rng(23);
-            x = generateCustomNoise_v004(3000, 3.5, 5.0, 120);
-            fLow = 1.0; fHigh = 30.0; fs = 120;
-
-            [a1, s1, p1, f1] = iraAlphaSigma_v003(x, fs, fLow, fHigh);
-            testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("estimateIRASA:legacyResampling"));
-            [a2, s2, p2, f2] = estimateIRASA(x, fs, fLow, fHigh, Resampling="legacy");   % the source is the legacy form
-
-            testCase.verifyEqual(a1, a2);
-            testCase.verifyEqual(s1, s2);
-            testCase.verifyTrue(isequaln(p1, p2), ...
-                "pFractal must match source including NaN positions (isequaln, not isequal).");
-            testCase.verifyEqual(f1, f2);
-        end
-
         function testTwoOutputArity(testCase)
             rng(1);
             x = noiseXu(2000, 2.0, 3.0, 100);

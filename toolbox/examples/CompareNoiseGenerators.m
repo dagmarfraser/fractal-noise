@@ -22,7 +22,7 @@ rng(11);
 empiricalStandIn = noiseXu(N, targetAlpha, 3.0, fs);
 
 rng(12);
-[shapedEM, info] = shapeNoise(empiricalStandIn, fs, []);
+[shapedEM, info] = shapeNoise(empiricalStandIn, fs, [], AlphaBand="kinematic");
 fprintf("End-matched segment: L = %d of %d samples\n", info.L, N);
 rng(13);
 shapedLegacy = shapeNoise(empiricalStandIn, fs, targetAlpha, Method="legacy", PhaseSource="xu");
@@ -71,7 +71,7 @@ xtickangle(20);
 %[text] If your downstream analysis is sensitive to something **other** than the spectral exponent -- derivative noise (velocity, acceleration, curvature), higher-order statistics, waveform shape -- check the surrogate on that quantity, not on alpha alone. On real movement residuals the legacy construction matched alpha but left velocity and curvature noise up to 30% short for some datasets; the end-matched surrogate matched both.
 %[text] ## Cross-references
 %[text] - `noiseXu.m`, `shapeNoise.m` docstrings
-%[text] - `doc/GettingStarted.mlx` for a broader tour of the toolbox \
+%[text] - `doc/GettingStarted.m` for a broader tour of the toolbox \
 
 %[appendix]{"version":"1.0"}
 %---
