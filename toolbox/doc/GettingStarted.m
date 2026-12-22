@@ -58,15 +58,15 @@ fprintf("K = %d (harmonic ratios %s); residual %d samples\n", K, mat2str(round(h
 %[text] See the README section "Choosing K for your data" before relying on one count.
 %[text] ## Many surrogates: `summariseShapeNoiseBatch`
 %[text] One call gives one surrogate per channel, so acceptance only means something across a batch. Collect the `info` outputs and summarise them; the function warns only when acceptance is significantly below 95%.
-infos = cell(1, 50);
-for i = 1:50
+infos = cell(1, 100);
+for i = 1:100
     [~, infos{i}] = shapeNoise(res, 100, [], AlphaBand=[1 20]);
 end
 S = summariseShapeNoiseBatch(infos);
 fprintf("%d of %d accepted; median tries %g; decision: %s\n", S.nAccepted, S.nChannels, S.triesMedian, S.decision);
 %%
 %[text] ## Diagnose: `checkSpectralKnee`
-%[text] Tests whether a residual's spectrum is better explained by a Lorentzian (kneed) model than a plain power law -- relevant because IRASA-based alpha estimates (like `estimateIRASA` above) assume a scale-free, non-kneed spectrum.
+%[text] Tests whether a spectrum is better explained by a shape that levels off at low frequencies (a knee) than by a plain power law. This matters because IRASA (`estimateIRASA` above) assumes no knee. The shape is that of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the noise `noiseXu` makes) at frequencies well below fs/2. Use it for slopes up to about 3. Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend.
 result = checkSpectralKnee(myResidual, 100);
 fprintf("Verdict: %s (deltaAIC=%.2f, knee at %.3f Hz, in fit band: %d)\n", ...
     result.verdict, result.deltaAIC, result.kneeHz, result.kneeInBand);

@@ -68,7 +68,7 @@ xtickangle(20);
 %%
 %[text] At alpha 2.5 all three cluster near the target: the end-mismatch problem that sinks the legacy construction is rare below alpha 3. Run the comparison at alpha 4 or 5, or over many seeds, to see the legacy tail (`validation/checkShapeNoiseLegacyVsEndMatched.m` does this).
 %[text] ## When would the construction matter beyond alpha?
-%[text] If your downstream analysis is sensitive to something **other** than the spectral exponent -- derivative noise (velocity, acceleration, curvature), higher-order statistics, waveform shape -- check the surrogate on that quantity, not on alpha alone. On real movement residuals the legacy construction matched alpha but left velocity and curvature noise up to 30% short for some datasets; the end-matched surrogate matched both.
+%[text] If your downstream analysis is sensitive to something **other** than the spectral exponent -- derivative noise (velocity, acceleration, curvature), higher-order statistics, waveform shape -- check the surrogate on that quantity, not on alpha alone.
 %[text] ## Cross-references
 %[text] - `noiseXu.m`, `shapeNoise.m` docstrings
 %[text] - `doc/GettingStarted.m` for a broader tour of the toolbox \

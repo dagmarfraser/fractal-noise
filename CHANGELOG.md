@@ -91,6 +91,9 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
 - Tests: `shapeNoise` surrogates are now checked for random phases (against the segment, between seeds, between channels), exact amplitudes, the end
   measures and their levels, and that the segment is the longest that obeys its rule, under all three rules. Twelve deliberate faults of this
   kind passed the earlier tests; all are now caught. One test covers every public function with only the toolbox on the path.
+- README, `GettingStarted` and the examples: `checkSpectralKnee` is shown on alpha 2 noise and no longer on a template residual; new "Upgrading from
+  2.0"; 100 surrogates in the batch example, enough for a decision; `WhyHomebrewIRASA` lists the two faults fixed here; the `fftnoise` example says
+  that the cause is a record whose ends do not meet, and cites Brookshire (2022), Rangarajan and Ding (2000) and Eke et al. (2002).
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
   `validation/checkTemplateKnee`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.

@@ -1,12 +1,12 @@
 %[text] # Comparing fftnoise and End-Matched Surrogates
-%[text] Phase-randomised surrogates ([fftnoise](https://www.mathworks.com/matlabcentral/fileexchange/32111-fftnoise-generate-noise-with-a-given-power-spectrum), Grinsted, 2011) preserve a signal's amplitude spectrum exactly -- in theory. In practice the FFT treats the record as periodic: when a steep series' ends do not meet, the end jump is a step, and its f^-2 leakage dominates the amplitude spectrum above the lowest bins. Random phases turn that leakage into real f^-2 noise, and the surrogate's *recovered* alpha collapses toward 2-3 once the target exceeds roughly alpha=3 (Schreiber \& Schmitz, 2000).
-%[text] `shapeNoise` (default, end-matched) removes the cause rather than the symptom. It randomises the phases of the longest segment whose ends meet (its wrap-around step and slopes no larger than the largest step expected among the segment's own steps), then keeps a draw only if its exponent is within 0.3 of the segment's. The phases are just as random as fftnoise's; the difference is the segment.
+%[text] Phase-randomised surrogates ([fftnoise](https://www.mathworks.com/matlabcentral/fileexchange/32111-fftnoise-generate-noise-with-a-given-power-spectrum), Grinsted, 2011) preserve a signal's amplitude spectrum exactly. That spectrum describes the record as if it repeated end to end: when a steep series' ends do not meet, the end jump is a step, and its f^-2 leakage dominates the amplitude spectrum above the lowest bins. Random phases turn that leakage into real f^-2 noise, and the surrogate's *recovered* alpha comes out between 2 and 3 once the target exceeds roughly alpha=3 (Schreiber \& Schmitz, 2000). The cause is the record, not `fftnoise`: any method that keeps the whole record's amplitudes does the same.
+%[text] `shapeNoise` (default, end-matched) removes the cause rather than the symptom. It randomises the phases of the longest segment whose ends meet (our convention: the join may be as large as the step that about one in L of the segment's own steps would exceed, for a segment of L samples), then keeps a draw only if its exponent is within 0.3 of the segment's. The phases are just as random as fftnoise's; the difference is the segment.
 %[text] ## Why check with more than one estimator
 %[text] A single spectral-exponent estimator agreeing with itself is not independent confirmation. This example compares three that differ in one step at a time:
 %[text] - **HB** -- `estimateIRASA`'s own homebrew IRASA (resampling-median on pmtm PSDs, Wen \& Liu, 2016)
 %[text] - **FT** -- FieldTrip's independent IRASA implementation (`CompareFieldTrip=true`), a different PSD estimator (Hanning-windowed FFT) but the *same* resampling-median mechanism as HB
 %[text] - **PM** -- a direct pmtm log-log slope fit with *no* resampling step at all (`ComparePMTM=true`): the same spectrum as HB without the resampling median, so a difference between the two comes from that step
-%[text] Brookshire (2022, *Nature Human Behaviour*) makes the general case that naive single-method aperiodic/spectral characterisation is exactly where false confidence creeps in. That risk is highest here: this comparison runs well outside the range MATLAB's own `dsp.ColoredNoise` supports (InverseFrequencyPower in [-2, 2]) -- the whole point of `noiseXu` existing in the first place.
+%[text] Brookshire (2022) shows what can happen when a field leans on one analysis. Shuffling in time was widely used to test for rhythms in attention, but it can mistake aperiodic noise for a rhythm. When published data were reanalysed with two other methods, 11 significant results out of 23 became none. We take the general lesson: check an exponent with methods that do not share the same weak point. The principle is older. Rangarajan and Ding (2000) showed that spectral or random-walk analysis can mislead when used alone, and asked for the two to agree. Eke et al. (2002) warned that a method tested on noise made by the same algorithm can look better than it is. Both studied shallower noise (exponents up to about 1 and 3). That risk is highest here: this comparison runs well outside the range MATLAB's own `dsp.ColoredNoise` supports (InverseFrequencyPower in [-2, 2]) -- the whole point of `noiseXu` existing in the first place.
 %[text] Before v2.0.0 the first of these was not a separate check: `estimateIRASA` did not relocate peaks, so HB was in effect PM (see `doc/WhyHomebrewIRASA.m`). From v2.0.0 HB removes peaks and PM does not.
 %[text] All three are whole-record spectral fits and leak at steep alpha. A fourth column, **W**, is `estimateWhittleAlpha`, which differences the series before fitting and is the one to read for the exponent itself.
 %[text] ## Setup
@@ -92,12 +92,12 @@ plot(targetAlphas, targetAlphas, 'k--', 'DisplayName', 'target = recovered', 'Li
 xlabel('Target alpha (generator)');
 ylabel('Recovered alpha (estimator)');
 legend('Location', 'northwest');
-title('fftnoise ceiling vs end-matched fidelity, four estimators');
+title('Whole record (fftnoise) and end-matched segment, four estimators');
 grid on;
 hold off;
 %[text] ## Takeaways
-%[text] - Above alpha~3, fftnoise is not a reliable surrogate for red/black biological noise regardless of which estimator checks it.
-%[text] - `shapeNoise` (end-matched) is the substitute in that regime. The 1.x construction (`Method="legacy"`, *shaped_xu*: the whole record's magnitude on a `noiseXu` phase carrier) held the median but left about one surrogate in five more than 0.5 shallow between alpha 3.5 and 4.5; see the `shapeNoise` help.
+%[text] - Above alpha~3 the ends of a record rarely meet, so randomising the phases of the whole record gives a shallower surrogate, whichever estimator checks it. `fftnoise` does what it was written to do; the record is the cause.
+%[text] - `shapeNoise` (end-matched) chooses a stretch whose ends meet, and keeps the exponent. The 1.x construction (`Method="legacy"`, *shaped_xu*: the whole record's magnitude on a `noiseXu` phase carrier) held the median but left about one surrogate in five more than 0.5 shallow between alpha 3.5 and 4.5; see the `shapeNoise` help.
 %[text] - Checking with `CompareFieldTrip` alone would not have been enough here, since FT shares HB's resampling-median step; `ComparePMTM` leaves that step out. None of the three is free of leakage at steep alpha, which is why W is there.
 %[text] - The cause is the same in every case: an FFT treats the record as periodic, and a steep series whose ends do not meet leaks as f^-2. Differencing before the fit (W, `estimateIRASA`'s `Prewhiten`) removes it from an estimate; choosing a segment whose ends meet removes it from a surrogate.
 %[text] ## References
@@ -106,6 +106,8 @@ hold off;
 %[text] Xu, C. (2019). An Easy Algorithm to Generate Colored Noise Sequences. *The Astronomical Journal*, 157:127.
 %[text] Wen, H., \& Liu, Z. (2016). Separating Fractal and Oscillatory Components in the Power Spectrum of Neurophysiological Signal. *Brain Topography*, 29(1), 13-26.
 %[text] Grinsted, A. (2011). fftnoise: Generate noise with a given power spectrum. MATLAB Central File Exchange.
+%[text] Eke, A., Herman, P., Kocsis, L., \& Kozak, L. R. (2002). Fractal characterization of complexity in temporal physiological signals. *Physiological Measurement*, 23, R1-R38. https://doi.org/10.1088/0967-3334/23/1/201
+%[text] Rangarajan, G., \& Ding, M. (2000). Integrated approach to the assessment of long range correlation in time series data. *Physical Review E*, 61, 4991-5001. https://doi.org/10.1103/PhysRevE.61.4991
 %[text] Brookshire, G. (2022). Putative rhythms in attentional switching can be explained by aperiodic temporal structure. *Nature Human Behaviour*. https://doi.org/10.1038/s41562-022-01364-0
 function alpha = whittleOrNaN(x, fs, fLow, fHigh)
 %WHITTLEORNAN estimateWhittleAlpha, or NaN with a printed message when it cannot estimate x.

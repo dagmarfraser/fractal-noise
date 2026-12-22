@@ -22,7 +22,10 @@ checked = table( ...
     VariableNames=["Signal", "Result"]);
 disp(checked)
 %%
-%[text] **Bias across alpha 1.5 to 5.5** was re-measured under the new default on 2026-11-21 (peak-free noise, N = 3000, fs 100 and 240 Hz, band 1-20 Hz; `validation/irasaOptions/checkIRASAOptions`). With `Prewhiten=k` it stays within 0.29 on all three generators. Without it, break-free noise reads wrong from alpha 3.5 upwards, by 2 or more at the worst. The figures are in the `estimateIRASA` help, under RANGE. Alpha above 5.5 has not been re-measured. At steep alpha use `estimateWhittleAlpha`, or pass its `kUsed` as `Prewhiten`.
+%[text] **Bias across alpha 1.5 to 5.5** was measured again for v2.1.0 on 2026-12-22 (peak-free noise, N = 3000, fs 100 and 240 Hz, band 1-20 Hz; `validation/irasaOptions/checkIRASAOptions`). With `Prewhiten=k` it stays within 0.29 on all three generators. Without it, break-free noise reads wrong from alpha 3.5 upwards, by up to 2. The figures are in the `estimateIRASA` help, under RANGE. Alpha above 5.5 has not been re-measured. At steep alpha use `estimateWhittleAlpha`, or pass its `kUsed` as `Prewhiten`.
+%[text] ## Two smaller faults, fixed in v2.1.0
+%[text] - **`sigmaEst` was too large by a factor of sqrt(2).** It is now the standard deviation of the fractal part. `Resampling="legacy"` keeps the old value.
+%[text] - **The mean was not removed.** An offset, or the mean of a steep series that nothing holds near zero, leaked into the low end of the band. The mean is now subtracted first. `Prewhiten` was never affected, because differencing removes a constant. \
 %[text] ## See it remove a peak
 %[text] The same signal through the default and through the legacy path. Peak excess is the largest value of `pFractal` in 9.5-10.5 Hz over its median in the neighbouring bands, in dB.
 fs = 240;  N = 3000;  t = (0:N-1)' / fs;

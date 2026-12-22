@@ -42,7 +42,9 @@ fprintf("No knee:        verdict=%-9s deltaAIC=%8.2f  kneeHz=%.4f\n", ...
     resultFlat.verdict, resultFlat.deltaAIC, resultFlat.kneeHz);
 %[text] deltaAIC near +2 (the pure parameter-penalty signature), fitted knee collapsed to (near) zero.
 %[text] ## Takeaway for using this function
-%[text] - A "none" verdict means treat the fixed power-law alpha estimate as reliable for that residual.
+%[text] - A "none" verdict means only that no knee was found. It does not make the exponent reliable: on steep noise IRASA can still be wrong by up to 2 (RANGE in the `estimateIRASA` help).
+%[text] - Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend (`validation/checkTemplateKnee.m`).
+%[text] - The check itself uses IRASA without differencing, so on recorded data it is unreliable above a slope of about 3. Cases 1 and 2 work at alpha 4.5 because their series come from `fftnoise`: they are periodic, so their ends meet and the spectrum does not leak.
 %[text] - A "marginal" or "strong" verdict with `kneeInBand=false` means a knee exists but isn't biasing your alpha fit -- informative, not alarming (Case 1 above).
 %[text] - A "marginal" or "strong" verdict with `kneeInBand=true` is the case that actually warrants caution -- Case 2 above quantifies exactly how much bias that can mean.
 %[text] - Run this per trial, not on a single pooled PSD across many trials: pooling across trials with different structure can produce spurious or boundary-artefact knee fits. \

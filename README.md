@@ -9,12 +9,12 @@ The noise in real movement is often far steeper than the pink and brown noise mo
 
 - **makes** noise with the spectral exponent you ask for (alpha -2 to 7), to simulate data or to test an analysis pipeline: `x = noiseXu(3000, 4.5, 1, 240);`
 - **measures** the exponent of a signal (checked on exact references from alpha -1.5 to 9.5): `alpha = estimateWhittleAlpha(x, 240, 1, 20);`
-- **illuminates** what else is in the spectrum: rhythms, harmonics, and a knee where the power law bends: `r = checkSpectralKnee(x, 240);`
+- **illuminates** what else is in the spectrum: rhythms, harmonics, and a knee where the power law bends: `r = checkSpectralKnee(y, 240);` (for slopes up to about 3)
 - **replicates** the noise in your own recordings, as random surrogates with the same spectrum, to serve as a null model (see the [worked story](#a-worked-story-from-a-recorded-movement-to-a-null-model)).
 
 When it can't give you a sound answer, it is built to say so.
 
-**Why the noise matters.** A pattern in a recording can come from the person, from the noise, or from the device. Telling them apart starts with the noise. Steep noise drifts and wanders, so it can look like structure, and a check against white or pink noise will not reveal that. An exponent measured from a recording describes all of it, device included, and not the person alone.
+**Why the noise matters.** A pattern in a recording can come from the person, from the noise, or from the device. Telling them apart starts with the noise. Steep noise drifts and wanders, so it can look like structure, and a check against white or pink noise will not reveal that. The comparison noise must keep the data's own structure: when shuffling in time destroys it, aperiodic noise can pass for a rhythm (Brookshire, 2022). An exponent measured from a recording describes all of it, device included, and not the person alone.
 
 The toolbox is intended for movement science and motor control, psychophysics and physiology, and for anyone who needs noise steeper than brown (alpha 2), where most of MATLAB's own generators stop.
 
@@ -30,7 +30,8 @@ x = noiseXu(3000, 4.5, 1.0, 240);                  % alpha 4.5, unit SD, 240 Hz
 [a, k] = estimateWhittleAlpha(x, 240, 1, 20)       % exponent over 1-20 Hz, and the differencing order used
 aI = estimateIRASA(x, 240, 1, 20, Prewhiten=k)     % IRASA on the same band, safe at steep alpha
 [s, info] = shapeNoise(x, 240, [], AlphaBand="kinematic");   % a random-phase surrogate with the same exponent (length info.L)
-r = checkSpectralKnee(x, 240);  r.verdict           % knee or no knee? (noiseXu's default has a real break near 0.0016*fs)
+y = noiseXu(3000, 2, 1.0, 240);                    % shallower noise, alpha 2, for the next line
+r = checkSpectralKnee(y, 240);  r.verdict           % "strong": noiseXu's default levels off below about 0.0016*fs
 ```
 
 ## A worked story: from a recorded movement to a null model
@@ -50,10 +51,8 @@ hc.ratio(1:4)                                    % harmonics 1 and 2 stand far a
 % 3. Strip the periodic part. What is left is the noise you want to model.
 res = harmonicTemplate(pos, fs, 1.2, K);
 
-% 4. Measure it: the exponent over 1-20 Hz, and whether the spectrum bends.
+% 4. Measure it: the exponent over 1-20 Hz.
 alphaRes = estimateWhittleAlpha(res, fs, 1, 20)
-knee = checkSpectralKnee(res, fs);
-[knee.verdict, " knee at " + knee.kneeHz + " Hz, in the 1-20 Hz band: " + knee.kneeInBand]
 
 % 5. Many surrogates of the residual: random phases, same exponent and derivative noise.
 infos = cell(1, 100);
@@ -67,7 +66,7 @@ fprintf("%d of %d surrogates accepted\n", S.nAccepted, S.nChannels)
 The output reads as follows.
 
 - **Step 2.** `harmonicContent` counts the harmonics that stand out, here K = 2. Read [Choosing K for your data](#choosing-k-for-your-data) before relying on a single count.
-- **Step 4.** The knee check finds a knee near 0.3 Hz, below the 1-20 Hz band (`kneeInBand` is false). It arises because the template also removes a constant and a trend in each window of four cycles, and with them the slowest drift. A knee below the band does not bias an exponent measured over 1-20 Hz; a knee inside the band would.
+- **Step 4.** `alphaRes` is the exponent of the residual, here 3.2. The noise that went in had 3.5; one estimate scatters, and the template takes some of the low-frequency noise with it. Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend.
 - **Step 5.** Each surrogate is a fresh draw of noise like the residual's. To test a pattern, compute your statistic on the movement and on the surrogates, and compare. If the statistic needs the movement itself, add each surrogate back to the template first. `summariseShapeNoiseBatch` reports whether the surrogates were built reliably across the batch.
 
 If `shapeNoise` warns `estimateWhittleAlpha:peakInBand`, a narrow peak remains in the residual. It is often a harmonic, in which case raise K. `info.peakInBand` records it for each channel.
@@ -150,7 +149,7 @@ The value H = 0.70 agrees with published analyses of the same series. [Long memo
 
 The scripts are `validation/checkWhittleBandEdge.m` and `validation/checkNyquistKernel.m`. The second also shows that a sine kernel, `|2 sin(lambda/2)|^-alpha`, does not remove the bias at 20 Hz.
 
-The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz. At fs 120 and 133 Hz, the rates of the tablets above, it is still the better choice: on the exact references of the `shapeNoise` grids its largest bias was 0.04, against 0.06 for 1-10 Hz, and alpha scattered less (SD 0.16 against 0.27-0.29 for 1000 samples). See [`validation/bandChoice.md`](validation/bandChoice.md). At 100 Hz, where 20 Hz is 40% of Nyquist, the bias reaches about 0.1 (table above).
+The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz. At fs 120 and 133 Hz, common rates for drawing tablets, it is still the better choice: on the exact references of the `shapeNoise` grids its largest bias was 0.04, against 0.06 for 1-10 Hz, and alpha scattered less (SD 0.16 against 0.27-0.29 for 1000 samples). See [`validation/bandChoice.md`](validation/bandChoice.md). At 100 Hz, where 20 Hz is 40% of Nyquist, the bias reaches about 0.1 (table above).
 
 A single exponent assumes one straight line over the band. A flat noise floor, a broad bump or a device filter inside the band makes it misleading, whatever the band, and the peak check finds only narrow peaks. Plot the spectrum before you trust the number.
 
@@ -181,6 +180,17 @@ The break makes spectral estimators look better on default `noiseXu` output than
 | `fractalcoef` | Kasdin (1995), raw filter coefficients | (0, 2) | Sensor Fusion and Tracking Toolbox |
 | `wfbm` | Fractional Brownian motion | (1, 3) | Wavelet Toolbox |
 | `noiseXu` | Xu (2019) fractional differencing | [-2, 7] stable; break-free with `Phi = 1` | Base MATLAB |
+
+## Upgrading from 2.0
+
+Four results change in v2.1.0. The [CHANGELOG](CHANGELOG.md) gives the reasons and sizes.
+
+- **`f0` found from two or more channels** (`F0Band` given to `harmonicTemplate`, `harmonicContent` or `shapeNoiseWrapper`) now comes from the summed power spectrum of the channels. One channel gives the same `f0` as before.
+- **`sigmaEst` of `estimateIRASA`** is smaller by a factor of sqrt(2). It is now the standard deviation of the fractal part. `Resampling="legacy"` keeps the old value.
+- **`estimateIRASA` removes the mean first.** Its estimates change when the mean is not zero, or when the noise is steep and has no low-frequency break. `Prewhiten` was not affected.
+- **`harmonicTemplate` with `Crop=false` or `EndAnchored=false`** returns only the samples that have a residual. `info.index` says which.
+
+`estimateWhittleAlpha` now needs at least 120 samples (it was 100). The CHANGELOG lists the new errors and warnings.
 
 ## Upgrading from 1.x
 
@@ -221,7 +231,7 @@ The documentation requires MATLAB R2025a or later (plain-text Live Code format).
 
 - `toolbox/doc/GettingStarted.m`: a short tour of every function.
 - `toolbox/doc/WhyHomebrewIRASA.m`: what `estimateIRASA` does, the v2.0.0 fix, and what has been checked.
-- `toolbox/examples/CompareFftnoiseVsShapedXu.m`: why Fourier phase randomisation of a whole record (`fftnoise`) fails to keep a steep spectrum, and how `shapeNoise` avoids it.
+- `toolbox/examples/CompareFftnoiseVsShapedXu.m`: what randomising the Fourier phases of a whole record (`fftnoise`) does when the record is steep and its ends do not meet, and how `shapeNoise` picks a stretch whose ends do.
 - `toolbox/examples/CompareNoiseGenerators.m`: `noiseXu`, the end-matched `shapeNoise` and its 1.x construction side by side, and when to use which.
 - `toolbox/examples/KneeCheckWorkedExample.m`: `checkSpectralKnee` against synthetic spectra with a known knee.
 
@@ -252,6 +262,7 @@ The bundled example series is the Hadley Centre Central England Temperature (Had
 - `estimateWhittleAlpha`: Robinson, P. M. (1995). Gaussian semiparametric estimation of long range dependence. *Annals of Statistics*, 23(5), 1630-1661; Hurvich, C. M., & Chen, W. W. (2000). An efficient taper for potentially overdifferenced long-memory time series. *Journal of Time Series Analysis*, 21(2), 155-180; Velasco, C. (1999). Gaussian semiparametric estimation of non-stationary time series. *Journal of Time Series Analysis*, 20(1), 87-127; Hurvich, C., Lang, G., & Soulier, P. (2005). Estimation of long memory in the presence of a smooth nonparametric trend. *Journal of the American Statistical Association*, 100(471), 853-871; DFA order limit from Kiyono, K. (2015), *Physical Review E*, 92, 042925.
 - `estimateIRASA`: Wen, H., & Liu, Z. (2016). Separating fractal and oscillatory components in the power spectrum of neurophysiological signal. *Brain Topography*, 29(1), 13-26.
 - `checkSpectralKnee`: the closest published method is PyRASA, developed separately: Schmidt, F., Weisz, N., & Hartmann, T. (2025). *Journal of Open Source Software*, 10(109), 7852. https://doi.org/10.21105/joss.07852. The knee model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the noise `noiseXu` makes) at frequencies well below fs/2. Donoghue, T., et al. (2020, eq. 3; *Nature Neuroscience*, 23, 1655-1665, https://doi.org/10.1038/s41593-020-00744-x) use a related form, log10(k + f^a), which agrees with this one only at a slope of 2. That IRASA assumes no knee is a warning of Preston, M., Smith, S., & Voytek, B. (2026). Potential mechanisms and functional significance of aperiodic neural activity. *Nature Human Behaviour*, 10(8), 1431-1440. https://doi.org/10.1038/s41562-026-02503-7
+- Why the comparison noise must keep the data's own structure: Brookshire, G. (2022). Putative rhythms in attentional switching can be explained by aperiodic temporal structure. *Nature Human Behaviour*. https://doi.org/10.1038/s41562-022-01364-0
 - `external/fftnoise/fftnoise.m`: (c) Aslak Grinsted 2011, BSD 2-clause, bundled unmodified.
 
 The functions were first written for a kinematics project ([velocity-curvature-power-law-simulation](https://github.com/dagmarfraser/velocity-curvature-power-law-simulation)); the v1.0.0 entry in [CHANGELOG.md](CHANGELOG.md) names the source files. The toolbox has no dependency on it.
