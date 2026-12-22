@@ -52,12 +52,16 @@ plotTabletSpectra(cookFolder, hickmanFolder, "tabletSpectra.png");   % the figur
 listFilterDips()                                                     % filter theory, no data
 testFitSmoothedSpectrum()                                            % simulated recordings, about 20 minutes
 harmonicRatioTablets(cookFolder, hickmanFolder);                     % harmonics
-checkSurrogateDerivatives(cookFolder, hickmanFolder);                % surrogates, some minutes
-checkRealAcceptance(cookFolder, hickmanFolder);                      % acceptance per axis
+checkSurrogateDerivatives(cookFolder, hickmanFolder);                % surrogates, about 17 minutes
+checkRealAcceptance(cookFolder, hickmanFolder);                      % acceptance per axis, about 4 minutes
 checkTemperatureControl()                                            % temperature control, about 1 minute, data in the toolbox
 ```
 
 Times are for 10 parallel workers. `compareTabletFilters`, `harmonicRatioTablets`, `checkSurrogateDerivatives` and `checkRealAcceptance` stop with an error if their results differ from the file of the same name in `expected/`. `loadTabletEllipses` also reads the other group of each study (`Group="ASD"` or `"HALO"`); nothing here reports them. Needs base MATLAB only, except `checkSurrogateDerivatives`, which needs Signal Processing Toolbox; the Parallel Computing Toolbox is optional.
+
+## Random numbers
+
+Every random draw on the recordings has its own stream of the `threefry4x64_20` generator, set by the dataset, person, recording, kind of draw and repeat (`setCellStream`), so no result depends on the order of the run or the number of workers. `checkRealAcceptance` and `checkSurrogateDerivatives` repeat everything 200 times with one master seed and 50 times with each of two others, report the seeds separately, and write the substream of every draw to a manifest.
 
 ## Two more checks on the same recordings
 
@@ -72,9 +76,9 @@ These use every ellipse recording loaded (94 and 359) and the whole recording, n
 
 Only the tracing frequency rises clearly above the noise, which is why the scripts here strip K = 1.
 
-**Do the surrogates keep the velocity and acceleration noise?** `checkSurrogateDerivatives` makes one `shapeNoiseWrapper` surrogate per recording with K = 1, 2 and 4, low-passes surrogate and residual at 10 Hz, and divides the standard deviation of their first and second differences. With K = 1 a surrogate was made on both axes for 93 of 94 and 333 of 359 recordings. The median ratio was 1.00 for velocity and acceleration in both datasets, and every recording was within 5% of 1. With K = 4, one Hickman recording in 342 had an acceleration ratio outside 5% (within 10%). The comparison is with the segment each surrogate was built from, not the whole recording.
+**Do the surrogates keep the velocity and acceleration noise?** `checkSurrogateDerivatives` makes `shapeNoiseWrapper` surrogates of every recording with K = 1, 2 and 4, 300 times each, low-passes surrogate and residual at 10 Hz, and divides the standard deviation of their first and second differences. With K = 1 a surrogate was made on both axes for 93 of 94 and 336 of 359 recordings (medians over the repeats; ranges 92 to 94 and 326 to 343). The median ratio was 1.00 for velocity and acceleration in both datasets. Every velocity ratio was within 5% of 1, and so was every acceleration ratio of the controls. For the placebo day, 40 of 100,910 acceleration ratios (0.04%) were outside 5% with K = 1 and 189 of 102,476 (0.18%) with K = 4; all were within 10%. The surrogate keeps the amplitude spectrum of its segment, so ratios near 1 are nearly certain by construction: they show that joining the ends of the segment does no harm. The comparison is with the segment each surrogate was built from, not the whole recording.
 
-**How often does `shapeNoise` make a surrogate?** `checkRealAcceptance` turns each whole recording to its principal axes, strips K = 1 with `harmonicTemplate` and calls `shapeNoise` on each axis alone (AlphaBand [1 20]). Accepted: 187 of 188 axes for the controls and 690 of 718 (96.1%) for the placebo day, 96.4% of the 611 with a residual alpha above 5. Of the 29 failures, 28 found no draw within the alpha tolerance and one found no end-matched segment.
+**How often does `shapeNoise` make a surrogate?** `checkRealAcceptance` turns each whole recording to its principal axes, strips K = 1 with `harmonicTemplate` and calls `shapeNoise` on each axis alone (AlphaBand [1 20]). Repeated 300 times, it accepted 188 of 188 axes for the controls (median; range 187 to 188) and 692 of 718 (96.4%; range 685 to 697) for the placebo day, 96.7% of the 611 with a residual alpha above 5. The median is the same for each of the three master seeds. One placebo axis has no end-matched segment; every other failure is a call with no draw within the alpha tolerance.
 
 ## Limits
 
@@ -82,7 +86,7 @@ Only the tracing frequency rises clearly above the noise, which is why the scrip
 - It concerns this tablet in these two setups, not Wacom tablets in general.
 - The fit compares filters. Do not use its slopes as estimates.
 - The surrogate in the figure has the spectrum of its source segment by construction. Their agreement shows what the method does; it is not evidence about the data.
-- `shapeNoiseWrapper` draws at random, so the number of recordings in the figure depends a little on the seed: 93 or 94 of 94, and 333 to 339 of 359, over six seeds. The counts in the first table involve no random draws.
+- `shapeNoiseWrapper` draws at random, so the number of recordings in the figure depends a little on the seed. The figure uses one surrogate per recording (93 of 94 and 335 of 359), the first repeat of `checkSurrogateDerivatives`, which gives the range over 300. The counts in the first table involve no random draws.
 - The simulation is simpler than real recordings: it never gave "no filter" for a filtered recording, while 13 of the 129 placebo recordings were best described that way.
 
 ## Data

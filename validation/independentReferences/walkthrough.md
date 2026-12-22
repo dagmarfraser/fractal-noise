@@ -6,7 +6,7 @@ This page goes through every call `runIndependentReferences` makes to a Python o
 
 MATLAB does all the scoring, so differences between packages cannot come from a different estimator.
 
-1. MATLAB writes a manifest (alpha, fs, N, number of series, seed for each cell) and, for surrogates, one CSV per source series.
+1. MATLAB writes a manifest (generator, alpha, fs, N, number of series and seed; for surrogates, the file and seeds of each source) and, for surrogates, one CSV per source series.
 2. `independentRefs.py` and `independentRefs.R` read those files, call their packages, and write CSVs.
 3. MATLAB reads every CSV and scores it with `estimateWhittleAlpha` over 1-20 Hz. For surrogates it also compares the velocity and acceleration noise.
 
@@ -43,7 +43,7 @@ These go beyond the packages' defaults. Each one could change a number.
 - **`mismatch` length.** When nolitsa's default length is the whole series, or leaves fewer than its 3 end samples spare, `mismatch` has no segment to compare and stops with an error. We then use the next smaller length from the same list. This was needed for some tablet recordings.
 - **Integration.** For longmemo and fracdiff we sum the series k times ourselves (`cumsum` in R), to reach alpha above 1. This is the standard construction (an integrated fGn or ARFIMA). arfima does the same through its `dint` option.
 - **Length.** NeuroDSP takes a duration, not a number of samples. We ask for (N + 2)/fs seconds and keep the first N samples, so rounding cannot give one sample too few.
-- **Seeds.** Each cell and each package gets its own seed, so a rerun gives the same numbers. colorednoise does not use NumPy's global seed, so it is given `random_state` drawn from it.
+- **Seeds.** Each generator and cell, and each surrogate source, gets its own seed, drawn from a MATLAB random stream that belongs to it and written in the manifest, so a rerun gives the same numbers. colorednoise does not use NumPy's global seed, so it is given `random_state` drawn from it.
 - **Scoring.** All series are scored by this toolbox's `estimateWhittleAlpha`, not by each package's own estimator.
 
 ## References

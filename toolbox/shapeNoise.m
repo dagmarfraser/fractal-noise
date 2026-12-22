@@ -14,25 +14,30 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   1. Segment. Find the longest length L at which every channel of resid has a sub-segment whose
 %      ends meet. A Fourier surrogate repeats end to end, so ends that do not meet put a jump in
 %      it, and the jump spreads over all frequencies (Schreiber & Schmitz 2000). The ends meet
-%      when the wrap-around step, and each of the two wrapped second differences, is no larger
-%      than the largest expected among the segment's own L-1 steps (L-2 second differences).
-%      That level is q(n) = chi2inv(1 - 1/n, 1) times the mean squared step (q is 7.0, 10.8 and
-%      12.9 for n = 120, 1000 and 3000), so there is no tolerance to choose (SegmentRule
+%      when the squared wrap-around step is at most q(L-1) times the segment's mean squared step,
+%      and each of the two squared wrapped second differences at most q(L-2) times their mean
+%      square. Our convention: the join may be as large as the step that about one in L of the
+%      segment's own steps would exceed. q(n) = chi2inv(1 - 1/n, 1) is that level for independent
+%      Gaussian steps (7.0, 10.8 and 12.9 for n = 120, 1000 and 3000), so it is approximate for
+%      steep noise. It follows from the length, so there is no tolerance to tune (SegmentRule
 %      "detect"). Each channel takes its own best segment of that common length.
-%   2. Surrogate. Keep the FFT amplitudes of the segment, draw every phase at random, remove the
-%      mean and scale to the segment's standard deviation.
+%   2. Surrogate. Keep the FFT amplitudes of the segment and draw every phase at random. This keeps
+%      the segment's standard deviation; the mean is zero.
 %   3. Alpha selection. Accept a draw when its exponent (estimateWhittleAlpha) is within AlphaTol
-%      of the target; make up to MaxDraw draws per channel.
+%      of the target; make up to MaxDraw draws per channel. The estimate differs between draws
+%      although their amplitudes are the same, because the estimator differences and tapers the
+%      series, so it depends on the phases too.
 %
 %   The surrogate has length L, not numel(resid), and whatever you add the noise to must have
 %   length L too. Under "detect" the wrap adds at most q(L-1)/(L-1) to the energy of the first
 %   difference (3.0% at L 280, 1.1% at 1000, 0.4% at 3000).
 %
-%   On two public tablet datasets the surrogate keeps the velocity and acceleration noise of the
-%   segment it was built from: median ratio 1.00 (validation/tabletSmoothing/
-%   checkSurrogateDerivatives). The 1.x construction made 1-27% of its surrogates more than 0.5 too
-%   shallow, on synthetic noise of alpha 3 to 6 (validation/checkShapeNoiseLegacyVsEndMatched.m and
-%   checkShapeNoiseMechanism.m).
+%   On two public tablet datasets the velocity and acceleration noise of the surrogate is that of
+%   the segment it was built from: median ratio 1.00 (validation/tabletSmoothing/
+%   checkSurrogateDerivatives). Keeping the amplitudes makes this nearly certain, so it shows only
+%   that joining the ends does no harm. The 1.x construction made 1-27% of its surrogates more
+%   than 0.5 too shallow, on synthetic noise of alpha 3 to 6 (validation/
+%   checkShapeNoiseLegacyVsEndMatched.m and checkShapeNoiseMechanism.m).
 %
 % INPUTS:
 %   resid - Residual, real N-by-C matrix (one column per channel, e.g. the two axes of a
@@ -99,12 +104,17 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %     alpha 4.95 to 6.75   96-100% fail
 %   A failure is an error or a channel with no accepted draw, never a wrong surrogate. Steeper
 %   series work when they have a low-frequency break or leak, as movement recordings do: two
-%   public tablet datasets, each axis alone with AlphaBand [1 20], gave a surrogate for 187 of 188
-%   axes and 690 of 718 (validation/tabletSmoothing/checkRealAcceptance).
+%   public tablet datasets, each axis alone with AlphaBand [1 20], gave a surrogate for 188 of 188
+%   axes and 692 of 718 (medians of 300 repeats; ranges 187-188 and 685-697;
+%   validation/tabletSmoothing/checkRealAcceptance).
 %   These checks cover fs 120-300 Hz, N 1000 and 3000 and the band 1-20 Hz. For longer records,
 %   other bands or other units, compare the surrogate with your data before relying on it.
 %
 % LIMITS:
+%   - All draws have exactly the segment's amplitudes, so they vary less than independent
+%     repeats of the noise would.
+%   - The join is tested for position and slope only. A jump in acceleration can pass, which matters
+%     if you use the noise for jerk.
 %   - Only the amplitude spectrum is kept: non-Gaussian structure is not reproduced.
 %   - Channels get independent phases, so coherence between channels is not kept.
 %   - The segment search costs up to O(N^2) when only short segments match (steep, long records).
@@ -126,7 +136,9 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %
 % REFERENCES:
 %   Schreiber, T., & Schmitz, A. (2000). Surrogate time series. Physica D, 142, 346-382
-%     (segment measures: Eqs. 16-17).
+%     (segment measures adapted from Eqs. 16-17: these divide by the total variance and compare the
+%     two end slopes once; here the divisor is the mean squared step, each side of the join is
+%     tested, and there is a limit).
 %   Nakamura, T., Small, M., & Hirata, Y. (2006). Testing for nonlinearity in irregular
 %     fluctuations with long-term trends. Physical Review E, 74, 026205 (longest-first search).
 %
@@ -322,7 +334,8 @@ end
 function [firstSample, lastSample, segment] = findEndMatchedSegments(resid, options)
 %FINDENDMATCHEDSEGMENTS Longest common length at which every channel has a segment whose ends meet.
 %   Tries every length from the whole record down to MinLength, and every start at each length,
-%   and stops at the first length that works for all channels.
+%   and stops at the first length that works for all channels. The longest one wins even if a
+%   shorter one joins better, because length gives finer frequency resolution.
 [nSamples, nChannels] = size(resid);
 if nSamples < options.MinLength
     error("shapeNoise:short", "resid has %d samples, fewer than MinLength %d.", ...
@@ -384,7 +397,7 @@ mismatch = max(stepPart, curvePart);
 end
 
 function level = largestExpected(n)
-%LARGESTEXPECTED Level q(n) that one of n squared Gaussian steps is expected to pass.
+%LARGESTEXPECTED Level q(n) that, on average, one of n squared independent Gaussian steps exceeds.
 %   In units of the mean squared step: chi2inv(1 - 1/n, 1), written with base MATLAB only.
 level = 2 * erfcinv(1 / n)^2;
 end
@@ -502,6 +515,7 @@ if mod(L, 2) == 0
     spectrum(nyquist) = amplitude(nyquist) * sign(randn);   % real, so only its sign is free
 end
 
+% The amplitudes already fix the mean (0) and the SD, so the next two lines only correct rounding
 x = real(ifft(spectrum));
 x = x - mean(x);
 x = x / std(x) * sigma;

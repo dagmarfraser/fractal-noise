@@ -1,6 +1,7 @@
-function [spectra, summary] = plotTabletSpectra(cookFolder, hickmanFolder, pngFile, seed)
+function [spectra, summary] = plotTabletSpectra(cookFolder, hickmanFolder, pngFile, master)
 %PLOTTABLETSPECTRA Noise spectra of two tablet datasets, recorded and surrogate.
-%   [spectra, summary] = plotTabletSpectra(cookFolder, hickmanFolder, pngFile, seed)
+%   [spectra, summary] = plotTabletSpectra(cookFolder, hickmanFolder, pngFile)
+%   [___] = plotTabletSpectra(___, master)
 %
 %   Whole recordings, K = 1. For every recording that shapeNoiseWrapper accepts on both axes, takes
 %   the periodogram of the noise segment the surrogate was built from and of the surrogate itself,
@@ -10,21 +11,23 @@ function [spectra, summary] = plotTabletSpectra(cookFolder, hickmanFolder, pngFi
 %
 %   The surrogate has the spectrum of its source segment by construction, so the agreement shows
 %   what the method does and is not evidence about the data. summary.maxLog10Gap is the largest
-%   difference in any single bin above 1 Hz. The surrogates are drawn at random, so the number of
-%   accepted recordings depends a little on the seed.
+%   difference in any single bin above 1 Hz.
+%
+%   One surrogate per recording: replicate 1 of checkSurrogateDerivatives with K = 1 and the same
+%   master seed (default 20261222), so the number of recordings in the figure is that replicate's.
+%   checkSurrogateDerivatives gives the spread of that number over replicates and seeds.
 arguments
     cookFolder (1,1) string {mustBeFolder}
     hickmanFolder (1,1) string {mustBeFolder}
     pngFile (1,1) string
-    seed (1,1) double {mustBeInteger, mustBeNonnegative} = 20261214
+    master (1,1) double {mustBeInteger, mustBeNonnegative} = 20261222
 end
 here = fileparts(mfilename('fullpath'));
-addpath(here, fullfile(here, '..', '..', 'toolbox'));
+originalPath = addpath(here, fullfile(here, '..', '..', 'toolbox'));
+restorePath = onCleanup(@() path(originalPath));
 
-cook = loadTabletEllipses("cook", cookFolder);
-hickman = loadTabletEllipses("hickman", hickmanFolder);
-dataset = [repmat("Cook CTRL", numel(cook), 1); repmat("Hickman PLAC", numel(hickman), 1)];
-recordings = [cook, hickman];
+recordings = loadNumberedRecordings(cookFolder, hickmanFolder);
+dataset = [recordings.dataset]';
 centres = logspace(log10(1.1), log10(62), 80);
 
 n = numel(recordings);
@@ -34,12 +37,14 @@ gap = NaN(n, 1);
 problem = strings(n, 1);
 parfor j = 1:n
     warning('off', 'all');                  % workers only: the wrapper warns for each rejected axis
-    rng(seed + j, 'twister');
+    [~, restoreStream] = setCellStream(master, recordings(j).dataset, recordings(j).person, ...
+        recordings(j).recording, 11, 1); %#ok<ASGLU> the stream lasts as long as this variable
     try
         [recorded(j, :), surrogate(j, :), gap(j)] = spectraOf(recordings(j), centres);
     catch err
         problem(j) = string(err.identifier);
     end
+    restoreStream = [];
 end
 accepted = ~isnan(gap);
 

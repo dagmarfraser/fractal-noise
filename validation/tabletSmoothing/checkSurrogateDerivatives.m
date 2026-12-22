@@ -1,106 +1,185 @@
-function [summary, records] = checkSurrogateDerivatives(cookFolder, hickmanFolder)
+function [summary, drawTable] = checkSurrogateDerivatives(cookFolder, hickmanFolder, options)
 %CHECKSURROGATEDERIVATIVES Do shapeNoise surrogates keep the velocity and acceleration noise of real recordings?
-%   [summary, records] = checkSurrogateDerivatives(cookFolder, hickmanFolder)
+%   [summary, drawTable] = checkSurrogateDerivatives(cookFolder, hickmanFolder)
+%   [___] = checkSurrogateDerivatives(___, Masters=seeds, Replicates=counts)
 %
-%   Reads the public recordings (see loadTabletEllipses for the two folders; Cook et al.
-%   controls and Hickman et al. placebo day). For each whole recording, in mm, and for K = 1, 2 and
-%   4 harmonics: shapeNoiseWrapper removes the ellipse at the recording's own tracing frequency
-%   (harmonicContent, 0.05 to 4 Hz) and makes one surrogate of the residual, with alpha measured
-%   over 1 to 20 Hz. Both are low-passed at 10 Hz (zero lag), and the standard deviation of the
-%   first and second differences of the surrogate is divided by that of the segment of the residual
-%   it was built from. A ratio of 1 means the surrogate has the velocity (vel) and acceleration (acc)
-%   noise of the recording. The datasets are reported separately and never pooled.
+%   Reads the public recordings (see loadTabletEllipses for the two folders; Cook et al. controls and
+%   Hickman et al. placebo day). For each whole recording, in mm, and for K = 1, 2 and 4 harmonics:
+%   shapeNoiseWrapper removes the ellipse at the recording's own tracing frequency (harmonicContent,
+%   0.05 to 4 Hz) and makes a surrogate of the residual, with alpha measured over 1 to 20 Hz. Both are
+%   low-passed at 10 Hz (zero lag), and the standard deviation of the first and second differences of
+%   the surrogate is divided by that of the segment of the residual it was built from. A ratio of 1
+%   means that the surrogate has the velocity (vel) and acceleration (acc) noise of the recording. The
+%   datasets are reported separately and never pooled.
 %
-%   summary  one row per dataset and K: recordings, recordings with a surrogate on both axes,
-%            people, median vel and acc ratios over recordings and over the medians of each person,
-%            the share of recordings within 5% and 10% of 1, the median alpha of the residual over
-%            the medians of each person, and the surrogate minus residual alpha (median, largest)
-%   records  one row per recording and K
+%   The surrogates are random, so everything is repeated: Replicates(i) times with master seed
+%   Masters(i). Every draw has its own random stream (setCellStream).
 %
-%   Each recording has its own seed, so the result does not depend on the number of workers. It is
-%   compared with expected/checkSurrogateDerivatives.csv, and any difference is an error
-%   (counts exactly, ratios within 0.001, alphas within 0.01). Takes some minutes; uses parallel
-%   workers if you have the Parallel Computing Toolbox. Needs Signal Processing Toolbox (butter).
+%   summary    one row per dataset, K and master. The number of recordings with a surrogate on both
+%              axes over the replicates (describeCounts). Then, each worked out within a replicate and
+%              given as the median over replicates: the median vel and acc ratio over recordings
+%              (vel, acc), the same over the medians of each person (velPerson, accPerson), the share
+%              of recordings within 5% and 10% of 1, the residual alpha over the medians of each
+%              person, and the median surrogate minus residual alpha (dAlpha). Then the extremes over
+%              every draw: velMin, velMax, accMin, accMax and dAlphaMax (largest size).
+%   drawTable  the manifest: one row per recording, K, master and replicate, with its substream
+%
+%   Both tables are written to out_checkSurrogateDerivatives beside this file; an existing folder is
+%   an error. With the default masters and replicates the summary is compared with
+%   expected/checkSurrogateDerivatives.csv, and a difference is an error (counts exactly, ratios
+%   within 0.001, alphas within 0.01). Takes about 17 minutes with 10 parallel workers. Needs
+%   Signal Processing Toolbox (butter).
 arguments
     cookFolder (1,1) string {mustBeFolder}
     hickmanFolder (1,1) string {mustBeFolder}
+    options.Masters (1,:) double {mustBeInteger, mustBeNonnegative} = [20261222 20261223 20261224]
+    options.Replicates (1,:) double {mustBeInteger, mustBePositive} = [200 50 50]
+end
+masters = options.Masters;
+replicates = options.Replicates;
+if numel(masters) ~= numel(replicates)
+    error('checkSurrogateDerivatives:sizes', 'Give one number of replicates for each master seed.');
 end
 here = fileparts(mfilename('fullpath'));
-addpath(here, fullfile(here, '..', '..', 'toolbox'));
-sets = {loadTabletEllipses("cook", cookFolder), loadTabletEllipses("hickman", hickmanFolder)};
-names = ["Cook CTRL", "Hickman PLAC"];
-harmonics = [1 2 4];
+outFolder = fullfile(here, "out_checkSurrogateDerivatives");
+if isfolder(outFolder)
+    error('checkSurrogateDerivatives:exists', 'Output folder exists; move or delete it first: %s', outFolder);
+end
+originalPath = addpath(here, fullfile(here, '..', '..', 'toolbox'));
+restorePath = onCleanup(@() path(originalPath));
 
-jobs = struct('dataset', {}, 'person', {}, 'xy', {}, 'fs', {}, 'K', {});
-for g = 1:2
-    for r = sets{g}
-        for k = harmonics
-            jobs(end + 1) = struct('dataset', names(g), 'person', r.person, 'xy', r.xy, 'fs', r.fs, 'K', k); %#ok<AGROW>
+recordings = loadNumberedRecordings(cookFolder, hickmanFolder);
+perRecording = cell(numel(recordings), 1);
+parfor j = 1:numel(recordings)
+    perRecording{j} = checkRecording(recordings(j), masters, replicates);
+end
+drawTable = vertcat(perRecording{:});
+
+summary = table();
+for dataset = unique(drawTable.dataset, 'stable')'
+    for K = [1 2 4]
+        for master = masters
+            mine = drawTable.dataset == dataset & drawTable.K == K & drawTable.master == master;
+            summary = [summary; summarise(drawTable(mine, :))]; %#ok<AGROW>
         end
     end
 end
-n = numel(jobs);
-values = NaN(n, 7);
-accepted = false(n, 1);
-problem = strings(n, 1);
-parfor j = 1:n
-    [values(j, :), accepted(j), problem(j)] = checkOne(jobs(j), 20261214 + j);
-end
-records = [table([jobs.dataset]', [jobs.person]', [jobs.K]', accepted, problem, 'VariableNames', {'dataset', 'person', 'K', 'accepted', 'problem'}), ...
-    array2table(values, 'VariableNames', {'vel', 'acc', 'alpha', 'dAlpha', 'Lfrac', 'f0', 'N'})];
-
-summary = table();
-for d = names
-    for k = harmonics
-        mine = records(records.dataset == d & records.K == k, :);
-        ok = mine(mine.accepted, :);
-        who = unique(ok.person);
-        perPerson = @(v) median(arrayfun(@(w) median(ok.(v)(ok.person == w)), who));
-        summary = [summary; table(d, k, height(mine), height(ok), numel(who), median(ok.vel), median(ok.acc), perPerson("vel"), perPerson("acc"), ...
-            mean(abs(ok.vel - 1) < 0.05), mean(abs(ok.acc - 1) < 0.05), mean(abs(ok.vel - 1) < 0.1), mean(abs(ok.acc - 1) < 0.1), ...
-            perPerson("alpha"), median(ok.dAlpha), max(abs(ok.dAlpha)), ...
-            'VariableNames', {'dataset', 'K', 'records', 'accepted', 'people', 'vel', 'acc', 'velPerson', 'accPerson', 'vel5pc', 'acc5pc', 'vel10pc', 'acc10pc', 'alphaPerson', 'dAlpha', 'dAlphaMax'})]; %#ok<AGROW>
-    end
-end
 disp(summary)
+mkdir(outFolder);
+writetable(summary, fullfile(outFolder, "summary.csv"));
+writetable(drawTable, fullfile(outFolder, "draws.csv"));
 
-expected = readtable(fullfile(here, "expected", "checkSurrogateDerivatives.csv"), 'TextType', 'string');
-counts = ["K", "records", "accepted", "people"];
-ratios = ["vel", "acc", "velPerson", "accPerson", "vel5pc", "acc5pc", "vel10pc", "acc10pc"];
-alphas = ["alphaPerson", "dAlpha", "dAlphaMax"];
-if ~isequal(summary.dataset, expected.dataset) || ~isequal(summary{:, counts}, expected{:, counts}) ...
-        || any(abs(summary{:, ratios} - expected{:, ratios}) > 0.001, 'all') || any(abs(summary{:, alphas} - expected{:, alphas}) > 0.01, 'all')
-    error('checkSurrogateDerivatives:differs', 'The result differs from expected/checkSurrogateDerivatives.csv.');
+if isequal(masters, [20261222 20261223 20261224]) && isequal(replicates, [200 50 50])
+    compareWithExpected(summary, fullfile(here, "expected", "checkSurrogateDerivatives.csv"));
 end
-fprintf('Result equal to expected/checkSurrogateDerivatives.csv.\n');
 end
 
-function [values, accepted, problem] = checkOne(job, seed)
-warning('off', 'all');                       % on this worker only; failures are recorded per recording
-rng(seed, 'twister');
-values = NaN(1, 7);  accepted = false;  problem = "";
-fs = job.fs;
-band = [1 20];
-[b, a] = butter(2, 10 / (fs / 2));
+function rows = checkRecording(recording, masters, replicates)
+% One row per K, master and replicate
+state = warning('off', 'all');               % rejected draws are recorded, not announced
+restoreWarnings = onCleanup(@() warning(state));
+[~, content] = harmonicContent(recording.xy, recording.fs, [], F0Band=[0.05 4]);
+nRows = 3 * sum(replicates);
+rows = cell(nRows, 1);
+i = 0;
+for K = [1 2 4]
+    for m = 1:numel(masters)
+        for r = 1:replicates(m)
+            [substream, restoreStream] = setCellStream(masters(m), recording.dataset, ...
+                recording.person, recording.recording, 10 + K, r); %#ok<ASGLU> lasts for this draw
+            [ratios, isAccepted, problem] = drawOnce(recording, content.f0, K);
+            clear restoreStream
+            i = i + 1;
+            rows{i} = [table(recording.dataset, recording.person, recording.recording, K, masters(m), ...
+                r, substream, isAccepted, problem, 'VariableNames', {'dataset', 'person', 'recording', ...
+                'K', 'master', 'replicate', 'substream', 'isAccepted', 'problem'}), ratios];
+        end
+    end
+end
+rows = vertcat(rows{:});
+end
+
+function [ratios, isAccepted, problem] = drawOnce(recording, f0, K)
+% One surrogate of both axes, compared with the segments it was built from (mean over the axes)
+fs = recording.fs;
+isAccepted = false;
+problem = "";
+perAxis = NaN(2, 4);
 try
-    [~, content] = harmonicContent(job.xy, fs, [], F0Band=[0.05 4]);
-    [surrogate, info] = shapeNoiseWrapper(job.xy, fs, F0=content.f0, K=job.K, AlphaBand=band);
-    shape = info.shape;
-    accepted = all(shape.accepted) && ~any(isnan(surrogate), 'all');
-    if ~accepted
-        problem = "noAcceptedDraw";
-        return
+    [surrogate, info] = shapeNoiseWrapper(recording.xy, fs, F0=f0, K=K, AlphaBand=[1 20]);
+    isAccepted = all(info.shape.accepted);
+    if isAccepted
+        for c = 1:2
+            segment = info.residual(info.shape.i0(c):info.shape.i1(c), c);
+            perAxis(c, :) = compareDerivatives(surrogate(:, c), segment, fs);
+        end
+    else
+        problem = "shapeNoise:noAcceptedDraw";
     end
-    perAxis = NaN(2, 4);
-    for c = 1:2
-        segment = info.residual(shape.i0(c):shape.i1(c), c);
-        s = filtfilt(b, a, surrogate(:, c));
-        r = filtfilt(b, a, segment);
-        alpha = estimateWhittleAlpha(segment, fs, band(1), band(2));
-        perAxis(c, :) = [std(diff(s)) / std(diff(r)), std(diff(s, 2)) / std(diff(r, 2)), alpha, estimateWhittleAlpha(surrogate(:, c), fs, band(1), band(2)) - alpha];
-    end
-    values = [mean(perAxis), mean(shape.Lfrac), content.f0, size(job.xy, 1)];
 catch failure
+    isAccepted = false;
     problem = string(failure.identifier);
 end
+ratios = array2table(mean(perAxis, 1), 'VariableNames', {'vel', 'acc', 'alpha', 'dAlpha'});
+end
+
+function values = compareDerivatives(surrogate, segment, fs)
+% [velocity ratio, acceleration ratio, alpha of the segment, surrogate alpha minus that]
+[b, a] = butter(2, 10 / (fs / 2));
+smoothSurrogate = filtfilt(b, a, surrogate);
+smoothSegment = filtfilt(b, a, segment);
+velocityRatio = std(diff(smoothSurrogate)) / std(diff(smoothSegment));
+accelerationRatio = std(diff(smoothSurrogate, 2)) / std(diff(smoothSegment, 2));
+alpha = estimateWhittleAlpha(segment, fs, 1, 20);
+values = [velocityRatio, accelerationRatio, alpha, estimateWhittleAlpha(surrogate, fs, 1, 20) - alpha];
+end
+
+function row = summarise(draws)
+% One dataset, K and master
+nReplicates = max(draws.replicate);
+counts = NaN(nReplicates, 1);
+perReplicate = table();
+for r = 1:nReplicates
+    accepted = draws(draws.replicate == r & draws.isAccepted, :);
+    counts(r) = height(accepted);
+    perReplicate = [perReplicate; describeReplicate(accepted)]; %#ok<AGROW>
+end
+isFirst = draws.replicate == 1;
+row = [draws(1, ["dataset", "K", "master"]), ...
+    table(nnz(isFirst), nReplicates, 'VariableNames', {'records', 'replicates'}), ...
+    describeCounts(counts), varfun(@median, perReplicate)];
+row.Properties.VariableNames = erase(row.Properties.VariableNames, "median_");
+accepted = draws(draws.isAccepted, :);
+row.velMin = min(accepted.vel);
+row.velMax = max(accepted.vel);
+row.accMin = min(accepted.acc);
+row.accMax = max(accepted.acc);
+row.dAlphaMax = max(abs(accepted.dAlpha));
+end
+
+function row = describeReplicate(accepted)
+people = unique(accepted.person);
+overPeople = @(v) median(arrayfun(@(p) median(accepted.(v)(accepted.person == p)), people));
+isWithin = @(v, limit) mean(abs(accepted.(v) - 1) < limit);
+row = table(numel(people), median(accepted.vel), median(accepted.acc), overPeople("vel"), overPeople("acc"), ...
+    isWithin("vel", 0.05), isWithin("acc", 0.05), isWithin("vel", 0.1), isWithin("acc", 0.1), ...
+    overPeople("alpha"), median(accepted.dAlpha), 'VariableNames', {'people', 'vel', 'acc', ...
+    'velPerson', 'accPerson', 'vel5pc', 'acc5pc', 'vel10pc', 'acc10pc', 'alphaPerson', 'dAlpha'});
+end
+
+function compareWithExpected(summary, file)
+expected = readtable(file, 'TextType', 'string');
+counts = ["K", "master", "records", "replicates", "accepted", "accepted5", "accepted95", ...
+    "acceptedMin", "acceptedMax", "people"];
+ratios = ["vel", "acc", "velPerson", "accPerson", "vel5pc", "acc5pc", "vel10pc", "acc10pc", ...
+    "velMin", "velMax", "accMin", "accMax"];
+alphas = ["alphaPerson", "dAlpha", "dAlphaMax"];
+isSame = isequal(summary.dataset, expected.dataset) ...
+    && isequal(summary{:, counts}, expected{:, counts}) ...
+    && all(abs(summary{:, ratios} - expected{:, ratios}) <= 0.001, 'all') ...
+    && all(abs(summary{:, alphas} - expected{:, alphas}) <= 0.01, 'all');
+if ~isSame
+    error('checkSurrogateDerivatives:differs', 'The result differs from %s.', file);
+end
+fprintf('Result equal to %s.\n', file);
 end

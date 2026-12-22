@@ -49,7 +49,7 @@ that succeed are unchanged at low alpha (largest change 0.026 in surrogate bias)
 | Reference | Result (MinLength 32 in brackets) | Source |
 |---|---|---|
 | noiseXu Phi 0.99, accepted by in-band slope | 100% at 2-3.5, 99.9% at 3.5-4, 98.1% (98.2%) at 4-4.5, 92.3% (93.0%) at 4.5-5, 81.2% (82.5%) at 5-5.5, 69.9% (70.2%) at 5.5-6, 43.4% (43.8%) at 6-7 | Layers run |
-| Real residuals, stripping K = 1 harmonic | Removed in v2.1.0: this row pooled datasets that are not public. Per-dataset counts on public data: `validation/tabletSmoothing/checkRealAcceptance` (Cook et al. controls 187 of 188 axes; Hickman et al. placebo 690 of 718) | |
+| Real residuals, stripping K = 1 harmonic | Removed in v2.1.0: this row pooled datasets that are not public. Per-dataset counts on public data: `validation/tabletSmoothing/checkRealAcceptance` (Cook et al. controls 188 of 188 axes, Hickman et al. placebo 692 of 718; medians of 300 repeats) | |
 | Real residuals, what changed | No axis moved between accepted and failed. 10 failures changed kind over K = 1 and 4: 6 now noSegment, 4 records of 101 samples now `shapeNoise:short` | Comparison, real |
 | estimateWhittleAlpha on exact references | Unchanged (it does not involve `shapeNoise`): worst absolute bias 0.079 for alpha -1.5 to 9.5 | Layers run |
 

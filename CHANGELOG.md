@@ -15,6 +15,11 @@ No change to what any function computes.
   most 3.0%, 1.1% and 0.4% of the first-difference energy at 280, 1000 and 3000 samples, not 4%, 1.4% and 0.5%; and the statement about real recordings
   cited scripts that use synthetic noise only. It now names two public datasets and the script that checks them. The code always used the exact q.
   Corrected in the `harmonicTemplate` help: the length of the cropped residual was wrong; `info.index` gives the samples it covers.
+- The `shapeNoise` help also says more about its choices and limits: what the join criterion assumes, why the exponent differs between draws, that draws
+  vary less than independent repeats of the noise, and that a jump in acceleration at the join can pass.
+- Random numbers in `validation/tabletSmoothing` and `validation/independentReferences`: every draw now has its own random stream, set by what it is and
+  not by its place in the run (new `setCellStream`). `checkRealAcceptance` and `checkSurrogateDerivatives` repeat everything 300 times over three master
+  seeds, and `runIndependentReferences` runs once per seed. The results quoted here and in the READMEs are medians and ranges.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
   `checkShapeNoiseLowAlpha` and `_v006` is `checkShapeNoiseHighAlpha`; `reportToleranceTable_v001` is `computeToleranceTable`. `checkNyquistKernel` now runs
@@ -38,7 +43,7 @@ No change to what any function computes.
   noise of the recordings. `loadTabletEllipses` reads either group of either study; its defaults are the groups used here.
 - Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence.md`)
   pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance`:
-  187 of 188 axes (Cook et al., controls) and 690 of 718 (Hickman et al., placebo). The entries for v2.0.0 below keep the old figure as history.
+  188 of 188 axes (Cook et al., controls) and 692 of 718 (Hickman et al., placebo), medians of 300 repeats (ranges 187-188 and 685-697). The entries for v2.0.0 below keep the old figure as history.
 - Band advice corrected (README "Choosing the band", `shapeNoise` help): it told users below fs 160 Hz to pick a lower band than 1-20 Hz. On exact
   references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice.md`, with the runner, comparison
   script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
@@ -49,7 +54,7 @@ No change to what any function computes.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 - New `validation/independentReferences`: compares the toolbox with generators and surrogate methods written by others (colorednoise, NeuroDSP and
   nolitsa in Python; longmemo, fracdiff, arfima and nonlinearTseries in R), scored the same way in MATLAB and compared with files in `expected/`. Every
-  generator gives the exponent asked for to within 0.16 up to alpha 6.5; every whole-series phase surrogate, in any language, loses 1.4 to 4.5 of a
+  generator gives the exponent asked for to within 0.18 up to alpha 6.5; every whole-series phase surrogate, in any language, loses 1.3 to 4.5 of a
   steep exponent, while `shapeNoise` keeps it whenever it returns a surrogate.
 - New `validation/independentReferences/walkthrough.md`: each Python and R call explained for MATLAB users, with its settings, the nearest MATLAB
   function, what to check, and the choices that are not the packages' defaults. Linked from the main README; corrections invited.
@@ -191,7 +196,9 @@ residual's. It was never released and has been removed.
    L 1000). `SegmentRule="budget"` (e.g. `SegmentBudget=0.01`) and
    `"tol"` (`FairShareTol`, wrap <= Tol x mean terms) are options. These
    are the rules of the pre-registration's `endToEndSegment_v006`.
-   Segment measures from Schreiber & Schmitz 2000, Eqs. 16-17;
+   Segment measures adapted from Schreiber & Schmitz 2000, Eqs. 16-17 (theirs divide by the
+   total variance and compare the two end slopes once; ours divide by the mean squared step,
+   test each side of the join and add the limit);
    longest-first search after Nakamura, Small & Hirata 2006. Each channel takes its own best
    segment of that length.
 2. Put uniformly random phases on that segment's amplitude spectrum,

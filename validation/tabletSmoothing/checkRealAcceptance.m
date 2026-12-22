@@ -1,96 +1,153 @@
-function [summary, axes] = checkRealAcceptance(cookFolder, hickmanFolder)
+function [summary, axisTable] = checkRealAcceptance(cookFolder, hickmanFolder, options)
 %CHECKREALACCEPTANCE How often does shapeNoise make a surrogate of real movement noise?
-%   [summary, axes] = checkRealAcceptance(cookFolder, hickmanFolder)
+%   [summary, axisTable] = checkRealAcceptance(cookFolder, hickmanFolder)
+%   [___] = checkRealAcceptance(___, Masters=seeds, Replicates=counts)
 %
-%   Reads the public recordings (see loadTabletEllipses for the two folders; Cook et al.
-%   controls and Hickman et al. placebo day). Each whole recording, in mm, is turned to its principal
-%   axes; harmonicContent finds the tracing frequency (0.05 to 4 Hz) and harmonicTemplate strips it
-%   (K = 1, defaults). shapeNoise, with its defaults and AlphaBand [1 20], then makes a surrogate of
-%   each axis alone. An axis is accepted when shapeNoise returns a surrogate without an error.
-%   The datasets are reported separately and never pooled.
+%   Reads the public recordings (see loadTabletEllipses for the two folders; Cook et al. controls and
+%   Hickman et al. placebo day). Each whole recording, in mm, is turned to its principal axes and its
+%   tracing frequency is stripped (stripPrincipalAxes). shapeNoise, with its defaults and AlphaBand
+%   [1 20], then makes a surrogate of each axis alone. An axis is accepted when shapeNoise returns a
+%   surrogate without an error. The datasets are reported separately and never pooled.
 %
-%   summary  one row per dataset: axes, accepted axes and their share, and the share accepted for a
-%            residual alpha (info.alphaTarget) below 3, 3 to 4, 4 to 5 and above 5, with the number
-%            of axes in each
-%   axes     one row per axis: dataset, person, axis, accepted, problem (the error identifier),
-%            alpha (NaN when shapeNoise stopped before measuring it)
+%   shapeNoise draws at random, so everything is repeated: Replicates(i) times with master seed
+%   Masters(i). Every draw has its own random stream (setCellStream).
 %
-%   Each axis has its own seed, so the result does not depend on the number of workers. It is
-%   compared with expected/checkRealAcceptance.csv, and any difference in the counts is an
-%   error. Uses parallel workers if you have the Parallel Computing Toolbox; base MATLAB otherwise.
+%   summary    one row per dataset and master: the number of axes accepted over the replicates
+%              (describeCounts), its median as a percentage, the same percentage by residual alpha
+%              (info.alphaTarget: below 3, 3 to 4, 4 to 5, above 5) with the number of axes in each,
+%              and the number of axes accepted in every replicate, in none, and with no alpha
+%   axisTable  the manifest: one row per axis and master, with the substream of replicate 1 (replicate
+%              r has the next r - 1), how many replicates were accepted, and the most frequent error
+%
+%   Both tables are written to out_checkRealAcceptance beside this file; an existing folder is an
+%   error. With the default masters and replicates, any count that differs from
+%   expected/checkRealAcceptance.csv is an error. Takes about 4 minutes with 10 parallel workers.
 arguments
     cookFolder (1,1) string {mustBeFolder}
     hickmanFolder (1,1) string {mustBeFolder}
+    options.Masters (1,:) double {mustBeInteger, mustBeNonnegative} = [20261222 20261223 20261224]
+    options.Replicates (1,:) double {mustBeInteger, mustBePositive} = [200 50 50]
+end
+masters = options.Masters;
+replicates = options.Replicates;
+if numel(masters) ~= numel(replicates)
+    error('checkRealAcceptance:sizes', 'Give one number of replicates for each master seed.');
 end
 here = fileparts(mfilename('fullpath'));
-addpath(here, fullfile(here, '..', '..', 'toolbox'));
-sets = {loadTabletEllipses("cook", cookFolder), loadTabletEllipses("hickman", hickmanFolder)};
-names = ["Cook CTRL", "Hickman PLAC"];
-
-jobs = struct('dataset', {}, 'person', {}, 'xy', {}, 'fs', {});
-for g = 1:2
-    for r = sets{g}
-        jobs(end + 1) = struct('dataset', names(g), 'person', r.person, 'xy', r.xy, 'fs', r.fs); %#ok<AGROW>
-    end
+outFolder = fullfile(here, "out_checkRealAcceptance");
+if isfolder(outFolder)
+    error('checkRealAcceptance:exists', 'Output folder exists; move or delete it first: %s', outFolder);
 end
-n = numel(jobs);
-accepted = false(n, 2);
-problem = strings(n, 2);
-alpha = NaN(n, 2);
-parfor j = 1:n
-    [accepted(j, :), problem(j, :), alpha(j, :)] = checkOne(jobs(j), 20261222 + 10 * j);
-end
-axes = table(repelem([jobs.dataset]', 2), repelem([jobs.person]', 2), repmat([1; 2], n, 1), reshape(accepted', [], 1), reshape(problem', [], 1), reshape(alpha', [], 1), ...
-    'VariableNames', {'dataset', 'person', 'axis', 'accepted', 'problem', 'alpha'});
+originalPath = addpath(here, fullfile(here, '..', '..', 'toolbox'));
+restorePath = onCleanup(@() path(originalPath));
 
-edges = [-Inf 3 4 5 Inf];
+recordings = loadNumberedRecordings(cookFolder, hickmanFolder);
+perRecording = cell(numel(recordings), 1);
+parfor j = 1:numel(recordings)
+    perRecording{j} = checkRecording(recordings(j), masters, replicates);
+end
+draws = vertcat(perRecording{:});            % one row per axis and master
+
 summary = table();
-for d = names
-    mine = axes(axes.dataset == d, :);
-    row = table(d, height(mine), nnz(mine.accepted), round(100 * mean(mine.accepted), 1), 'VariableNames', {'dataset', 'axes', 'accepted', 'percent'});
-    labels = ["below3", "from3to4", "from4to5", "above5"];
-    for b = 1:4
-        inBin = mine.alpha >= edges(b) & mine.alpha < edges(b + 1);
-        row.("n_" + labels(b)) = nnz(inBin);
-        row.("percent_" + labels(b)) = round(100 * mean(mine.accepted(inBin)), 1);
+for dataset = unique(draws.dataset, 'stable')'
+    for master = masters
+        mine = draws(draws.dataset == dataset & draws.master == master, :);
+        summary = [summary; summarise(mine)]; %#ok<AGROW>
     end
-    row.noAlpha = nnz(isnan(mine.alpha));
-    summary = [summary; row]; %#ok<AGROW>
 end
+axisTable = removevars(draws, 'isAccepted');
 disp(summary)
+mkdir(outFolder);
+writetable(summary, fullfile(outFolder, "summary.csv"));
+writetable(axisTable, fullfile(outFolder, "axes.csv"));
 
-expected = readtable(fullfile(here, "expected", "checkRealAcceptance.csv"), 'TextType', 'string');
-counts = ["axes", "accepted", "n_below3", "n_from3to4", "n_from4to5", "n_above5", "noAlpha"];
-if ~isequal(summary.dataset, expected.dataset) || ~isequal(summary{:, counts}, expected{:, counts})
-    error('checkRealAcceptance:differs', 'The counts differ from expected/checkRealAcceptance.csv.');
+if isequal(masters, [20261222 20261223 20261224]) && isequal(replicates, [200 50 50])
+    compareWithExpected(summary, fullfile(here, "expected", "checkRealAcceptance.csv"));
 end
-fprintf('Counts equal to expected/checkRealAcceptance.csv.\n');
 end
 
-function [accepted, problem, alpha] = checkOne(job, seed)
-warning('off', 'all');                       % on this worker only; failures are recorded per axis
-accepted = false(1, 2);  problem = strings(1, 2);  alpha = NaN(1, 2);
-xy = job.xy - mean(job.xy);
-[~, ~, V] = svd(xy, 'econ');
-xy = xy * V;                                 % long axis first, short axis second
-try
-    [~, content] = harmonicContent(xy, job.fs, [], F0Band=[0.05 4]);
-    resid = harmonicTemplate(xy, job.fs, content.f0, 1);
-catch failure
-    problem(:) = string(failure.identifier);
-    return
+function rows = checkRecording(recording, masters, replicates)
+% One row per axis and master; isAccepted holds one logical per replicate
+state = warning('off', 'all');               % rejected draws are recorded, not announced
+restoreWarnings = onCleanup(@() warning(state));
+resid = stripPrincipalAxes(recording.xy, recording.fs);
+rows = table();
+for axisNumber = 1:2
+    axisRows = table();
+    for m = 1:numel(masters)
+        row = drawSurrogates(resid(:, axisNumber), recording, axisNumber, masters(m), replicates(m));
+        axisRows = [axisRows; row]; %#ok<AGROW>
+    end
+    axisRows.alpha(:) = max(axisRows.alpha); % the same for every draw that got as far as measuring it
+    rows = [rows; axisRows]; %#ok<AGROW>
 end
-for c = 1:2
-    rng(seed + c, 'twister');
+end
+
+function row = drawSurrogates(resid, recording, axisNumber, master, nReplicates)
+% One axis, one master seed, every replicate
+isAccepted = false(1, nReplicates);
+problems = strings(1, nReplicates);
+alphas = NaN(1, nReplicates);
+substreams = NaN(1, nReplicates);
+for r = 1:nReplicates
+    [substreams(r), restoreStream] = setCellStream(master, recording.dataset, recording.person, ...
+        recording.recording, axisNumber, r); %#ok<ASGLU> the stream lasts as long as this variable
     try
-        [~, info] = shapeNoise(resid(:, c), job.fs, [], AlphaBand=[1 20]);
-        alpha(c) = info.alphaTarget;
-        accepted(c) = info.accepted;
-        if ~accepted(c)
-            problem(c) = "shapeNoise:noAcceptedDraw";
+        [~, info] = shapeNoise(resid, recording.fs, [], AlphaBand=[1 20]);
+        isAccepted(r) = info.accepted;
+        alphas(r) = info.alphaTarget;
+        if ~info.accepted
+            problems(r) = "shapeNoise:noAcceptedDraw";
         end
     catch failure
-        problem(c) = string(failure.identifier);
+        problems(r) = string(failure.identifier);
     end
+    clear restoreStream
 end
+row = table(recording.dataset, recording.person, recording.recording, axisNumber, max(alphas), ...
+    master, substreams(1), nReplicates, nnz(isAccepted), mostFrequent(problems), {isAccepted}, ...
+    'VariableNames', {'dataset', 'person', 'recording', 'axis', 'alpha', 'master', ...
+    'firstSubstream', 'replicates', 'accepted', 'problem', 'isAccepted'});
+end
+
+function problem = mostFrequent(problems)
+problems = problems(problems ~= "");
+if isempty(problems)
+    problem = "";
+    return
+end
+[kinds, ~, kindOf] = unique(problems);
+problem = kinds(mode(kindOf));
+end
+
+function row = summarise(draws)
+% One dataset and master: axes in rows, replicates in columns
+isAccepted = vertcat(draws.isAccepted{:});
+nAxes = height(draws);
+counts = sum(isAccepted, 1);
+row = [draws(1, ["dataset", "master"]), table(nAxes, size(isAccepted, 2), ...
+    'VariableNames', {'axes', 'replicates'}), describeCounts(counts)];
+row.percent = round(100 * row.accepted / nAxes, 1);
+
+binEdges = [-Inf 3 4 5 Inf];
+binNames = ["below3", "from3to4", "from4to5", "above5"];
+for b = 1:4
+    inBin = draws.alpha >= binEdges(b) & draws.alpha < binEdges(b + 1);
+    row.("n_" + binNames(b)) = nnz(inBin);
+    row.("percent_" + binNames(b)) = round(100 * median(mean(isAccepted(inBin, :), 1)), 1);
+end
+row.always = nnz(all(isAccepted, 2));
+row.never = nnz(~any(isAccepted, 2));
+row.noAlpha = nnz(isnan(draws.alpha));
+end
+
+function compareWithExpected(summary, file)
+expected = readtable(file, 'TextType', 'string');
+isCount = ismember(summary.Properties.VariableNames, ["master", "axes", "replicates", "accepted", ...
+    "accepted5", "accepted95", "acceptedMin", "acceptedMax", "n_below3", "n_from3to4", ...
+    "n_from4to5", "n_above5", "always", "never", "noAlpha"]);
+if ~isequal(summary.dataset, expected.dataset) || ~isequal(summary{:, isCount}, expected{:, isCount})
+    error('checkRealAcceptance:differs', 'The counts differ from %s.', file);
+end
+fprintf('Counts equal to %s.\n', file);
 end
