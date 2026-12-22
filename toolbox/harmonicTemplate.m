@@ -24,8 +24,9 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %   F0Band      - [fLow fHigh], required when f0 is []: the highest spectral peak in this band
 %                 is taken. If the channels agree within 20% their mean is used, else the channel
 %                 with the larger peak. Keep the band narrow around the expected frequency: on
-%                 steep noise the highest peak can sit at the low edge of the band, and the
-%                 estimate is then wrong without any error.
+%                 steep noise the highest value can be the low edge of the band, which is not a
+%                 peak. A warning says when the value used is exactly at an edge, but on such
+%                 noise it can also lie just inside: look at the spectrum.
 %   Window      - Window length in cycles of f0 (default 4, at least 2). A record shorter than
 %                 this gets one window of its own length, with a warning.
 %   EndAnchored - Add a final window that ends on the last sample (default true). With false, the
@@ -45,7 +46,8 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %
 % ERRORS: harmonicTemplate:nonFinite, f0Band (f0 is [] and F0Band is missing or invalid), f0,
 %   nyquist, and tooShort (no window fits; the function does not return zeros).
-% WARNING: harmonicTemplate:shortWindow (the record is shorter than Window cycles).
+% WARNINGS: harmonicTemplate:shortWindow (the record is shorter than Window cycles) and
+%   f0AtBandEdge (the estimated f0 is at the edge of F0Band, so it may not be a peak).
 %
 % EXAMPLE:
 %   t = (0:1/100:30)';

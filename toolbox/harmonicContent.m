@@ -38,6 +38,8 @@ function [K, info] = harmonicContent(x, fs, f0, options)
 %
 % ERRORS: harmonicContent:nonFinite, f0Band (f0 is [] and F0Band is missing or invalid), f0,
 %   tooShort (fewer than 3 cycles of f0), nyquist (no harmonic fits below fs/2).
+% WARNING: harmonicContent:f0AtBandEdge (the estimated f0 is at the edge of F0Band, so it may not
+%   be a peak).
 %
 % EXAMPLE:
 %   t = (0:1/100:30)';

@@ -5,7 +5,8 @@ function f0 = findFundamental(x, fs, band, caller)
 %   Shared by harmonicTemplate and harmonicContent. Each channel (column of x) is detrended and
 %   its FFT is zero-padded to at least four times the record, which places the peak more finely.
 %   If the channels agree within 20% their mean is used, otherwise the channel with the largest
-%   peak decides. caller is the public function's name, used in the error identifier.
+%   peak decides. It warns when the peak it uses is the first or last frequency in the band.
+%   caller is the public function's name, used in the error and warning identifiers.
 bandIsValid = all(~isnan(band)) && band(1) > 0 && band(2) > band(1) && band(2) < fs/2;
 if ~bandIsValid
     error(caller + ":f0Band", ...
@@ -26,19 +27,30 @@ time = (0:nSamples - 1)' / fs;
 trend = [ones(nSamples, 1), time];
 peakHeight = zeros(1, nChannels);
 peakFrequency = zeros(1, nChannels);
+isAtEdge = false(1, nChannels);
 for ch = 1:nChannels
     centred = x(:, ch) - mean(x(:, ch));
     detrended = centred - trend * (trend \ centred);
     magnitude = abs(fft(detrended, nFft));
     [peakHeight(ch), k] = max(magnitude(inBand));
     peakFrequency(ch) = frequency(inBand(k));
+    isAtEdge(ch) = k == 1 || k == numel(inBand);
 end
 
 differenceFromFirst = abs(peakFrequency - peakFrequency(1)) / max(peakFrequency(1), eps);
 if nChannels == 1 || all(differenceFromFirst < 0.2)
     f0 = mean(peakFrequency);
+    isSuspect = any(isAtEdge);
 else
     [~, strongest] = max(peakHeight);
     f0 = peakFrequency(strongest);
+    isSuspect = isAtEdge(strongest);
+end
+
+% On steep noise the highest value is simply the low edge of the band, not a peak
+if isSuspect
+    warning(caller + ":f0AtBandEdge", ...
+        "The highest value in F0Band [%g %g] is at the edge of the band, so f0 = %g may not be " + ...
+        "a spectral peak. Plot the spectrum, and move or narrow the band.", band(1), band(2), f0);
 end
 end
