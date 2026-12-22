@@ -77,13 +77,13 @@ The 99% standard comes from exact references (alpha 0.5 to 4.5, fs 133 and 240 H
 
 ## estimateIRASA
 
-`irasaOptions/checkIRASAOptions.m` and `reportIRASAOptions.py`: N 3000, band 1-20 Hz, fs 100 and 240 Hz, alpha 1.5 to 5.5, 10 series per cell, no peaks; measured 2026-11-21 with `Resampling="irasa"`, and `"legacy"` on the same series.
+`irasaOptions/checkIRASAOptions.m` and `reportIRASAOptions.py`: N 3000, band 1-20 Hz, fs 100 and 240 Hz, alpha 1.5 to 5.5, 10 series per cell, no peaks; measured 2026-12-22 with `Resampling="irasa"`, and `"legacy"` on the same series.
 
 - The default (multitaper, no prewhitening) depends on the noise and not only on alpha. With a low-frequency break (`noiseXu`, default `Phi`) it is within 0.12 up to alpha 5.5.
-- On break-free noise (exact references, or `noiseXu` with `Phi` = 1) it overshoots from alpha 3.5 at fs 240 (+0.5 to +0.6 at 3.5, +1.7 to +2.0 at 4.5), and it collapses at alpha 5.5, fs 100 (-2.1).
+- On break-free noise (exact references, or `noiseXu` with `Phi` = 1) it overshoots from alpha 3.5 at fs 240 (+0.6 to +0.7 at 3.5, +1.7 at 4.5, +1.2 to +1.8 at 5.5), and it collapses at alpha 5.5, fs 100 (-1.9).
 - `PSD="welch"` alone reduces this but does not remove it (+0.3 to +0.5 at alpha 4.5 and above).
 - `Prewhiten` = k, with either spectrum, keeps the bias within 0.29 on all three generators (`estimateWhittleAlpha`: 0.22 on the same series).
-- `"legacy"` gives nearly the same figures on these peak-free series (at most 0.19 apart in any cell; prewhitened worst case 0.23). What separates the two is peak removal, which these series do not test: under `"legacy"` a 10 Hz sine 14.9 dB above the raw spectrum stays 14.7 dB above `pFractal` (see `tests/testEstimateIRASA.m`).
+- `"legacy"` gives nearly the same figures on these peak-free series (at most 0.19 apart in any cell with Welch and 0.09 with `Prewhiten`; with the default spectrum up to 0.45 apart, on break-free noise from alpha 3.5, where neither is reliable; prewhitened worst case 0.23). What separates the two is peak removal, which these series do not test: under `"legacy"` a 10 Hz sine 14.9 dB above the raw spectrum stays 14.7 dB above `pFractal` (see `tests/testEstimateIRASA.m`).
 
 ## checkSpectralKnee
 

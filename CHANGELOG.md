@@ -19,7 +19,9 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
   close to the SD of steep noise. If you used the old value as the size of simulated noise, that noise was 1.41 times too large. The exponent is not
   affected. `Resampling="legacy"` keeps the old value, to reproduce earlier results.
 - `estimateIRASA` removes the mean of `x` first. Before, a constant offset leaked into the band and raised the exponent: by up to 0.76 for an offset of
-  100 times the SD, and by 0.02 at most for the small means of noise itself. With `Prewhiten` the offset never mattered. `Resampling="legacy"` keeps the
+  100 times the SD. The mean of the noise itself matters too when the slope is steep and nothing limits the low frequencies: on break-free noise
+  single estimates move by up to 0.14 at alpha 2.5, 0.41 at 3.5 and 1.2 at 5.5, and the accuracy table in `validation/measuredLimits.md` is measured
+  again. The default was already unreliable there. With a low-frequency break they move by less than 0.1. With `Prewhiten` the offset never mattered. `Resampling="legacy"` keeps the
   old behaviour.
 - `harmonicTemplate` returns only samples that have a residual. A sample that no window weights came back as exactly 0, and only `info.Covered` said so.
   With `Crop=false` the output is now shorter than the input (the first and last sample are left out), and with `EndAnchored=false` it stops at the

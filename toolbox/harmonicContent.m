@@ -13,8 +13,9 @@ function [K, info] = harmonicContent(x, fs, f0, options)
 %
 %   NOISE CAN PASS TOO: one harmonic passes by chance quite often. In noise without harmonics,
 %   harmonic 1 reached the default Cut of 2 in 17, 16, 12, 11 and 9% of series at alpha 0, 1, 2,
-%   3 and 4 (noiseXu; without its low-frequency break 5 and 0.4% at alpha 3 and 4; N 3000,
-%   fs 100, f0 1; validation/checkHarmonicFalseRate.m). So K = 1 with a ratio just above Cut is
+%   3 and 4 (N 3000, fs 100, f0 1; validation/checkHarmonicFalseRate.m). That noise levels off at
+%   low frequencies (noiseXu, default Phi). Steep noise that does not level off passes far less
+%   often: 5 and 0.4% at alpha 3 and 4. So K = 1 with a ratio just above Cut is
 %   weak evidence. The value 2 is our own convention.
 %
 %   THIS IS A DIAGNOSTIC: it does not decide K for you. Look at info.ratio to see where the

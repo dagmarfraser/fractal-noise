@@ -18,8 +18,9 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %
 %   FINDING F0: the highest spectral peak is the standard first estimate of a frequency (Rife &
 %   Boorstyn 1974; Quinn & Thomson 1991). Adding the channels first is our own extension. There is
-%   no finer search around the peak: on real drawing it did not change the exponent
-%   (validation/tabletSmoothing/checkF0Rule.m).
+%   no finer search around the peak: on real drawing, moving f0 to the exact peak between the grid
+%   points changed the exponent by a median of 0, and by no more than about 0.04 on 9 of 10 axes,
+%   at the default settings (validation/tabletSmoothing/checkF0Rule.m).
 %
 % INPUTS:
 %   x    - Real N-by-C matrix (one column per channel) or a vector; finite.
@@ -28,10 +29,10 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %   K    - Number of harmonics (positive integer; K f0 must be below fs/2).
 %   F0Band      - [fLow fHigh], required when f0 is []: the power spectra of the channels are
 %                 added and the highest peak in this band is taken (see FINDING F0). Keep the
-%                 band narrow around the expected frequency: on
-%                 steep noise the highest value can be the low edge of the band, which is not a
-%                 peak. A warning says when the value used is exactly at an edge, but on such
-%                 noise it can also lie just inside: look at the spectrum.
+%                 band narrow around the expected frequency: on steep noise the highest value
+%                 can be the low edge of the band, which is not a peak. A warning says when the
+%                 value used is exactly at an edge, but on such noise it can also lie just inside:
+%                 look at the spectrum.
 %   Window      - Window length in cycles of f0 (default 4, at least 2). A record shorter than
 %                 this gets one window of its own length, with a warning.
 %   EndAnchored - Add a final window that ends on the last sample (default true). With false, the

@@ -10,7 +10,9 @@ function f0 = findFundamental(x, fs, band, caller)
 %
 %   The highest peak is the standard first estimate of a frequency (Rife & Boorstyn 1974; Quinn &
 %   Thomson 1991). Adding the channels is our own extension. A finer search around the peak is left
-%   out: on real drawing it did not change the exponent (validation/tabletSmoothing/checkF0Rule.m).
+%   out: on real drawing, moving f0 to the exact peak between the grid points changed the exponent
+%   by a median of 0, and by no more than about 0.04 on 9 of 10 axes, at the default settings
+%   (validation/tabletSmoothing/checkF0Rule.m).
 %
 %   Rife, D. C., & Boorstyn, R. R. (1974). Single-tone parameter estimation from discrete-time
 %     observations. IEEE Transactions on Information Theory, 20(5), 591-598.
