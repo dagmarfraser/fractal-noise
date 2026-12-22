@@ -24,6 +24,9 @@ No change to what any function computes.
 - `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets_v002` gives
   how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives_v001` checks that `shapeNoise` surrogates keep the velocity and acceleration
   noise of the recordings. `loadTabletEllipses_v002` reads either group of either study; with its defaults it gives the records of `_v001`.
+- Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence_v001.md` and `_v002.md`)
+  pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance_v001`:
+  187 of 188 axes (Cook et al., controls) and 690 of 718 (Hickman et al., placebo). The entries for v2.0.0 below keep the old figure as history.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 
 ## v2.0.0 -- 2026-11-22

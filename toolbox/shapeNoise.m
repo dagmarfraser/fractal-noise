@@ -49,9 +49,9 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   or "shapeNoise:segmentAlpha" if the segment's exponent still cannot be estimated. Nothing is
 %   shortened further or substituted. Odd-integer alpha has no exact reference, so it has no known-truth check.
 %   Steeper series work when they have a low-frequency break or leak. noiseXu with Phi 0.99 is accepted in at least 98% of series up to an
-%   in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7. Real movement residuals after stripping K = 1 harmonic:
-%   97.0% of 7948 axes accepted, 93.7% of those with a residual alpha above 5. Against MinLength 32 no axis moved between accepted and
-%   failed; 5 failures changed kind (3 now noSegment, 2 records of 101 samples now "shapeNoise:short").
+%   in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7. Two public tablet datasets, each axis alone after
+%   stripping K = 1 harmonic, AlphaBand [1 20]: 187 of 188 axes accepted (Cook et al., controls) and 690 of 718 (96.1%; Hickman et al.,
+%   placebo), 96.4% of the 611 with a residual alpha above 5 (validation/tabletSmoothing/checkRealAcceptance_v001).
 %   The exponent itself is limited by estimateWhittleAlpha: within 0.08 of the in-band slope for alpha -1.5 to 9.5, and an error when the
 %   estimate reaches AlphaBounds [-2 10] (45% of series at alpha -2, 33% at alpha 10).
 %   Random phases keep the amplitude spectrum only: non-Gaussian structure in the residual is not reproduced.

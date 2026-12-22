@@ -41,7 +41,7 @@ No exact series exists at odd-integer alpha (H would be 0 or 1), so those values
 | Reference | Result | Source |
 |---|---|---|
 | noiseXu Phi 0.99, accepted by in-band slope | 100% at 2-3.5, 99.9% at 3.5-4, 98.2% at 4-4.5, 93.0% at 4.5-5, 82.5% at 5-5.5, 70.2% at 5.5-6, 43.8% at 6-7 | Layers run |
-| Real residuals, stripping K = 1 harmonic | 7948 axes, 97.0% accepted; 93.0%, 98.7%, 98.5% and 93.7% for residual alpha below 3, 3-4, 4-5 and above 5; 0 noSegment, 3 segmentAlpha, 235 no accepted draw | Real-residual run |
+| Real residuals, stripping K = 1 harmonic | Removed in v2.1.0: this row pooled datasets that are not public. Per-dataset counts on public data: `validation/tabletSmoothing/checkRealAcceptance_v001` (Cook et al. controls 187 of 188 axes; Hickman et al. placebo 690 of 718) | |
 | estimateWhittleAlpha on exact references | Worst absolute bias 0.079 against the in-band slope for alpha -1.5 to 9.5, at most 1.0% of series with an estimator error; 44.6% errors at alpha -2, 32.8% at alpha 10, at least 99.9% at alpha -2.5 and below (AlphaBounds [-2 10]) | Layers run |
 
 ## The batch warning on real data
