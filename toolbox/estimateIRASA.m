@@ -106,7 +106,7 @@ function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA(x,
 %       When ComparePMTM=false (default), pmInfo is returned as a
 %       struct with available=false and message="ComparePMTM not requested".
 %
-% RANGE (validation/irasaOptions/checkIRASAOptions_v002 and reportIRASAOptions_v002, N 3000,
+% RANGE (validation/irasaOptions/checkIRASAOptions and reportIRASAOptions, N 3000,
 % band 1-20 Hz, fs 100 and 240, alpha 1.5-5.5, 10 series per cell, peak-free noise; measured
 % 2026-11-21 under the default Resampling="irasa", with "legacy" run on the same series):
 %   The default (pmtm, no prewhitening) depends on the noise, not just

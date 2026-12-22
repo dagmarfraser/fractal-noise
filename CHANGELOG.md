@@ -1,12 +1,16 @@
 # Changelog
 
-`fractalnoise` follows semantic versioning. Scripts in `validation/` carry their own number (`_v001`, `_v002`, ...): a changed script gets a new
-file, so that a result can always be traced to the script that made it.
+`fractalnoise` follows semantic versioning. Scripts are edited in place and git keeps the earlier versions. Up to v2.0.0, files in `validation/` and
+`release/` carried their own number (`_v001`, `_v002`, ...); entries for v2.0.0 and earlier use those names.
 
 ## v2.1.0 -- 2026-12-22
 
 No change to what any function computes.
 
+- File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
+  (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
+  `checkShapeNoiseLowAlpha` and `_v006` is `checkShapeNoiseHighAlpha`; `reportToleranceTable_v001` is `computeToleranceTable`. `checkNyquistKernel` now runs
+  the settings of both its earlier versions, and `runCheckShapeNoiseMinLength` takes any `MINLENGTH`.
 - New `validation/tabletSmoothing`: looks for a smoothing filter in the noise of two published tablet datasets (133 Hz), with simulated recordings and
   the bundled temperature series as checks. Validation scripts, not toolbox functions. The README section "What your recording device does" says
   how to check your own.
@@ -21,18 +25,18 @@ No change to what any function computes.
 - Tests: the eight comparisons with the original research code moved from `tests/` to `validation/researchCode`, with instructions and a link to that code
   (they were skipped for anyone without it). The variables `FRACTALNOISE_LEGACY_SRC` and `FRACTALNOISE_REQUIRE_LEGACY` are no longer used, and
   `validation/runSuiteWithLegacySource_v001.m` is removed. Two knee tests that borrowed the old noise generator now use `noiseXu`.
-- `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets_v002` gives
-  how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives_v001` checks that `shapeNoise` surrogates keep the velocity and acceleration
-  noise of the recordings. `loadTabletEllipses_v002` reads either group of either study; with its defaults it gives the records of `_v001`.
-- Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence_v001.md` and `_v002.md`)
-  pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance_v001`:
+- `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets` gives
+  how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives` checks that `shapeNoise` surrogates keep the velocity and acceleration
+  noise of the recordings. `loadTabletEllipses` reads either group of either study; its defaults are the groups used here.
+- Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence.md`)
+  pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance`:
   187 of 188 axes (Cook et al., controls) and 690 of 718 (Hickman et al., placebo). The entries for v2.0.0 below keep the old figure as history.
 - Band advice corrected (README "Choosing the band", `shapeNoise` help): it told users below fs 160 Hz to pick a lower band than 1-20 Hz. On exact
-  references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice_v001.md`, with the runner, comparison
+  references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice.md`, with the runner, comparison
   script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
   with the segment it was built from.
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
-  `validation/checkTemplateKnee_v001`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
+  `validation/checkTemplateKnee`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 - New `validation/independentReferences`: compares the toolbox with generators and surrogate methods written by others (colorednoise, NeuroDSP and

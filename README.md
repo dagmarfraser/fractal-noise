@@ -133,7 +133,7 @@ The value H = 0.70 agrees with published analyses of the same series. [Long memo
 | Contains, or may contain, rhythmic peaks to be ignored (a remaining harmonic, tremor, mains hum) | `estimateIRASA`, with `Prewhiten=k` if it may also be steep |
 | Both | Both, and compare: `[~, k] = estimateWhittleAlpha(x, 240, 1, 20); estimateIRASA(x, 240, 1, 20, Prewhiten=k)` |
 
-- **`estimateWhittleAlpha`** differences the series k times, with k taken from a preliminary DFA estimate, so that low-frequency power cannot leak into the band. It then fits a local Whittle likelihood. On exact reference series it is within 0.08 of the in-band slope for alpha -1.5 to 9.5 (`validation/rangeEvidence_v002.md`). It raises an error rather than return a value at its search bounds. A peak inside the band biases it; when it finds a narrow one, it warns (`estimateWhittleAlpha:peakInBand`).
+- **`estimateWhittleAlpha`** differences the series k times, with k taken from a preliminary DFA estimate, so that low-frequency power cannot leak into the band. It then fits a local Whittle likelihood. On exact reference series it is within 0.08 of the in-band slope for alpha -1.5 to 9.5 (`validation/rangeEvidence.md`). It raises an error rather than return a value at its search bounds. A peak inside the band biases it; when it finds a narrow one, it warns (`estimateWhittleAlpha:peakInBand`).
 - **`estimateIRASA`** resamples the signal by a set of factors, so that rhythmic peaks move while the scale-free background stays in place, and takes the median. Its spectra leak at steep alpha: without `Prewhiten`, noise that has no low-frequency break can be misread by several units. `Prewhiten=k` removes that error. The band must satisfy `fHigh*max(Hset) < fs/2`, which is `fHigh < fs/3.8` with the default `Hset`.
 
 ### Choosing the band
@@ -148,9 +148,9 @@ The value H = 0.70 agrees with published analyses of the same series. [Long memo
 | The same | 10 Hz or below | within about 0.08 |
 | 240 Hz | 20 Hz (17% of Nyquist) | within 0.07 |
 
-The scripts are `validation/checkWhittleBandEdge_v001.m` and `validation/checkNyquistKernel_v002.m`. The second also shows that a sine kernel, `|2 sin(lambda/2)|^-alpha`, does not remove the bias at 20 Hz.
+The scripts are `validation/checkWhittleBandEdge.m` and `validation/checkNyquistKernel.m`. The second also shows that a sine kernel, `|2 sin(lambda/2)|^-alpha`, does not remove the bias at 20 Hz.
 
-The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz. At fs 120 and 133 Hz, the rates of the tablets above, it is still the better choice: on the exact references of the `shapeNoise` grids its largest bias was 0.04, against 0.06 for 1-10 Hz, and alpha scattered less (SD 0.16 against 0.27-0.29 for 1000 samples). See [`validation/bandChoice_v001.md`](validation/bandChoice_v001.md). At 100 Hz, where 20 Hz is 40% of Nyquist, the bias reaches about 0.1 (table above).
+The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz. At fs 120 and 133 Hz, the rates of the tablets above, it is still the better choice: on the exact references of the `shapeNoise` grids its largest bias was 0.04, against 0.06 for 1-10 Hz, and alpha scattered less (SD 0.16 against 0.27-0.29 for 1000 samples). See [`validation/bandChoice.md`](validation/bandChoice.md). At 100 Hz, where 20 Hz is 40% of Nyquist, the bias reaches about 0.1 (table above).
 
 A single exponent assumes one straight line over the band. A flat noise floor, a broad bump or a device filter inside the band makes it misleading, whatever the band, and the peak check finds only narrow peaks. Plot the spectrum before you trust the number.
 
@@ -201,7 +201,7 @@ A Fourier surrogate of a record whose ends do not meet spreads the end jump acro
 - **Target.** `alpha` is now the target for the selection step. Pass `[]` to use the segment's own exponent.
 - **Band.** Without `AlphaBand` the function uses [1 20] and warns (`shapeNoise:defaultAlphaBand`), because that band assumes movement data in Hz. Pass `AlphaBand="kinematic"` to accept it, or `[fLow fHigh]` in the units of `fs` (see [Choosing the band](#choosing-the-band)).
 - **Short records.** A record shorter than `MinLength` (120 samples) is an error (`shapeNoise:short`). Lower `MinLength` only if you check the exponent yourself.
-- **Steep records.** Some have no segment whose ends meet, and `shapeNoise` then raises an error. On exact references with no low-frequency break this happens, or no draw is accepted, for at most 1.3% of series at alpha -0.75 to 2.5, 25-51% at 2.95 to 4, and 96-100% from 4.95. Series with a break do much better (RANGE in the `shapeNoise` help; `validation/rangeEvidence_v002.md`).
+- **Steep records.** Some have no segment whose ends meet, and `shapeNoise` then raises an error. On exact references with no low-frequency break this happens, or no draw is accepted, for at most 1.3% of series at alpha -0.75 to 2.5, 25-51% at 2.95 to 4, and 96-100% from 4.95. Series with a break do much better (RANGE in the `shapeNoise` help; `validation/rangeEvidence.md`).
 - **Uncovered ends.** A run of exact zeros at either end, such as an uncovered template tail, is an error. Pass only the part the template covered.
 - **Old behaviour.** `Method="legacy"` reproduces 1.x bit for bit and warns on every call. `PhaseSource` applies only there.
 

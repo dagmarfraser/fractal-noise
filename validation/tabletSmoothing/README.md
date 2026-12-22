@@ -32,7 +32,7 @@ So the comparison separates filtered from unfiltered recordings, but one recordi
 
 ## A control with no tablet
 
-Monthly Central England Temperature cannot carry a 6-sample average: each value is the mean of the days inside one month. `checkTemperatureControl_v001` runs the same comparison on it, for the whole series (1659-2025) and three separate centuries.
+Monthly Central England Temperature cannot carry a 6-sample average: each value is the mean of the days inside one month. `checkTemperatureControl` runs the same comparison on it, for the whole series (1659-2025) and three separate centuries.
 
 - As recorded, "no filter" was best in all 16 cases (4 periods, 4 ways of removing the annual cycle).
 - With one of the three filters applied on purpose, the right one was named in all 48 cases.
@@ -47,23 +47,23 @@ One trap: in this series the 6-sample zeros fall on periods of 6 and 3 months, w
 ```matlab
 cookFolder = "path/to/Paper Version_FINAL";
 hickmanFolder = "path/to/Study 2";
-compareTabletFilters_v001(cookFolder, hickmanFolder);                     % the counts, about 4 minutes
-plotTabletSpectra_v001(cookFolder, hickmanFolder, "tabletSpectra.png");   % the figure
-listFilterDips_v001()                                                     % filter theory, no data
-testFitSmoothedSpectrum_v001()                                            % simulated recordings, about 20 minutes
-harmonicRatioTablets_v002(cookFolder, hickmanFolder);                     % harmonics
-checkSurrogateDerivatives_v001(cookFolder, hickmanFolder);                % surrogates, some minutes
-checkRealAcceptance_v001(cookFolder, hickmanFolder);                      % acceptance per axis
-checkTemperatureControl_v001()                                            % temperature control, about 1 minute, data in the toolbox
+compareTabletFilters(cookFolder, hickmanFolder);                     % the counts, about 4 minutes
+plotTabletSpectra(cookFolder, hickmanFolder, "tabletSpectra.png");   % the figure
+listFilterDips()                                                     % filter theory, no data
+testFitSmoothedSpectrum()                                            % simulated recordings, about 20 minutes
+harmonicRatioTablets(cookFolder, hickmanFolder);                     % harmonics
+checkSurrogateDerivatives(cookFolder, hickmanFolder);                % surrogates, some minutes
+checkRealAcceptance(cookFolder, hickmanFolder);                      % acceptance per axis
+checkTemperatureControl()                                            % temperature control, about 1 minute, data in the toolbox
 ```
 
-Times are for 10 parallel workers. `compareTabletFilters_v001`, `harmonicRatioTablets_v002`, `checkSurrogateDerivatives_v001` and `checkRealAcceptance_v001` stop with an error if their results differ from the file of the same name in `expected/`. `loadTabletEllipses_v002` also reads the other group of each study (`Group="ASD"` or `"HALO"`); nothing here reports them. Needs base MATLAB only, except `checkSurrogateDerivatives_v001`, which needs Signal Processing Toolbox; the Parallel Computing Toolbox is optional.
+Times are for 10 parallel workers. `compareTabletFilters`, `harmonicRatioTablets`, `checkSurrogateDerivatives` and `checkRealAcceptance` stop with an error if their results differ from the file of the same name in `expected/`. `loadTabletEllipses` also reads the other group of each study (`Group="ASD"` or `"HALO"`); nothing here reports them. Needs base MATLAB only, except `checkSurrogateDerivatives`, which needs Signal Processing Toolbox; the Parallel Computing Toolbox is optional.
 
 ## Two more checks on the same recordings
 
 These use every ellipse recording loaded (94 and 359) and the whole recording, not the central part.
 
-**How many harmonics are in the data?** `harmonicRatioTablets_v002` runs `harmonicContent` on each recording. The ratio is the amplitude of a harmonic over the noise around it, so a ratio near 1 means the harmonic is not there. Medians over the medians of each person:
+**How many harmonics are in the data?** `harmonicRatioTablets` runs `harmonicContent` on each recording. The ratio is the amplitude of a harmonic over the noise around it, so a ratio near 1 means the harmonic is not there. Medians over the medians of each person:
 
 | Dataset | Harmonic 1 | Harmonic 2 | Harmonic 3 |
 |---|---|---|---|
@@ -72,9 +72,9 @@ These use every ellipse recording loaded (94 and 359) and the whole recording, n
 
 Only the tracing frequency rises clearly above the noise, which is why the scripts here strip K = 1.
 
-**Do the surrogates keep the velocity and acceleration noise?** `checkSurrogateDerivatives_v001` makes one `shapeNoiseWrapper` surrogate per recording with K = 1, 2 and 4, low-passes surrogate and residual at 10 Hz, and divides the standard deviation of their first and second differences. With K = 1 a surrogate was made on both axes for 93 of 94 and 333 of 359 recordings. The median ratio was 1.00 for velocity and acceleration in both datasets, and every recording was within 5% of 1. With K = 4, one Hickman recording in 342 had an acceleration ratio outside 5% (within 10%). The comparison is with the segment each surrogate was built from, not the whole recording.
+**Do the surrogates keep the velocity and acceleration noise?** `checkSurrogateDerivatives` makes one `shapeNoiseWrapper` surrogate per recording with K = 1, 2 and 4, low-passes surrogate and residual at 10 Hz, and divides the standard deviation of their first and second differences. With K = 1 a surrogate was made on both axes for 93 of 94 and 333 of 359 recordings. The median ratio was 1.00 for velocity and acceleration in both datasets, and every recording was within 5% of 1. With K = 4, one Hickman recording in 342 had an acceleration ratio outside 5% (within 10%). The comparison is with the segment each surrogate was built from, not the whole recording.
 
-**How often does `shapeNoise` make a surrogate?** `checkRealAcceptance_v001` turns each whole recording to its principal axes, strips K = 1 with `harmonicTemplate` and calls `shapeNoise` on each axis alone (AlphaBand [1 20]). Accepted: 187 of 188 axes for the controls and 690 of 718 (96.1%) for the placebo day, 96.4% of the 611 with a residual alpha above 5. Of the 29 failures, 28 found no draw within the alpha tolerance and one found no end-matched segment.
+**How often does `shapeNoise` make a surrogate?** `checkRealAcceptance` turns each whole recording to its principal axes, strips K = 1 with `harmonicTemplate` and calls `shapeNoise` on each axis alone (AlphaBand [1 20]). Accepted: 187 of 188 axes for the controls and 690 of 718 (96.1%) for the placebo day, 96.4% of the 611 with a residual alpha above 5. Of the 29 failures, 28 found no draw within the alpha tolerance and one found no end-matched segment.
 
 ## Limits
 

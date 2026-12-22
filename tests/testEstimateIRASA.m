@@ -131,7 +131,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
         end
 
         function testPrewhitenFixesBreakFreeOvershoot(testCase)
-            % checkIRASAOptions_v001: break-free alpha 4.5 at fs 240, N 3000 reads
+            % checkIRASAOptions: break-free alpha 4.5 at fs 240, N 3000 reads
             % about +2.1 high by default and within 0.1 with Prewhiten=2.
             % Measured with the pre-2.0 resampling, so it is pinned to Resampling="legacy".
             testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("estimateIRASA:legacyResampling"));

@@ -20,7 +20,7 @@ function result = checkSpectralKnee(resid, fs, options)
 % AFTER harmonicTemplate: stripping a periodic component removes power at and below its frequency,
 %   which flattens the low end and makes exactly this bend. In break-free noise (noiseXu, Phi = 1,
 %   alpha 2 to 5, fs 133) a 1 Hz template made the verdict "strong" in every one of 1600 series,
-%   against 0 to 12% without it (validation/checkTemplateKnee_v001). On a template residual, a knee
+%   against 0 to 12% without it (validation/checkTemplateKnee). On a template residual, a knee
 %   near or below the stripped frequency says more about the template than about the data.
 %
 % MODELS (fitted in log10-space to the IRASA fractal PSD):

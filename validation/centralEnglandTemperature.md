@@ -1,6 +1,6 @@
 # Long memory in the Central England Temperature series
 
-The main README removes the mean of each calendar month from monthly Central England Temperature (CET, 1659 onwards) and fits the band from 0.02 to 1 cycles per year, that is, periods of 1 to 50 years. The result is alpha = 0.39, or H = 0.70. This page compares that value with published ones and states what the conversion assumes. The script is `compareCETPublished_v001.m`.
+The main README removes the mean of each calendar month from monthly Central England Temperature (CET, 1659 onwards) and fits the band from 0.02 to 1 cycles per year, that is, periods of 1 to 50 years. The result is alpha = 0.39, or H = 0.70. This page compares that value with published ones and states what the conversion assumes. The script is `compareCETPublished.m`.
 
 ## Comparison with published analyses
 

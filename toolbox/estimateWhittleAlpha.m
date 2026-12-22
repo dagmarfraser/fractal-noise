@@ -15,7 +15,7 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 %      Why the taper: if step 1 picks k one too low, the differenced series is still non-stationary and an untapered
 %      periodogram leaks low-frequency power into the band. On exact references with k forced one too low the median bias is
 %      -0.43 to -0.48 without the taper and within 0.03 with it; the price is about 1.4 times the SD when k is right
-%      (validation/compareHannTaper_v001.m). This is the textbook trade: the untapered estimate is consistent only for d < 1
+%      (validation/compareHannTaper.m). This is the textbook trade: the untapered estimate is consistent only for d < 1
 %      (alpha < 2) and the cosine bell extends that to d < 1.5 at a variance factor of 35/18 (Velasco 1999, pp. 93-94, 97, 101);
 %      tapering and low-frequency trimming of differenced data are both needed under smooth trends (Hurvich, Lang & Soulier 2005).
 %   4. Local Whittle objective (Robinson 1995) for S(lambda) ~ G*lambda^(-alpha) over [fLow, fHigh] Hz,
@@ -50,11 +50,11 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 % PEAKS: a rhythmic peak inside the band biases this estimate badly, and the estimate alone does not show it. On exact references
 %   with a 10 Hz sine added (amplitude a fraction of the series' SD, band 1-20 Hz), the median moved from 2.52 to 1.01 at 10% for
 %   alpha 2.5, and from 4.52 to -0.64 at 1% for alpha 4.5; estimateIRASA with Prewhiten = k stayed within 0.18 of the peak-free
-%   value (validation/checkWhittlePeak_v001.m). So each call checks for a narrow peak: a bin far above the mean of its neighbours
+%   value (validation/checkWhittlePeak.m). So each call checks for a narrow peak: a bin far above the mean of its neighbours
 %   (up to 12 either side, leaving out +/-2) once the fitted slope is flattened. The threshold comes from theory, not from data:
 %   with no peak the ratio is F-distributed, and the threshold sets the chance of any false warning in the band to PeakFalseAlarm.
 %   A hit warns "estimateWhittleAlpha:peakInBand" (the estimate is still returned); use estimateIRASA with Prewhiten=k, or raise K
-%   if it is a harmonic of the movement left in the residual. Calibration (validation/calibratePeakCheck_v002.m): no warning in
+%   if it is a harmonic of the movement left in the residual. Calibration (validation/calibratePeakCheck.m): no warning in
 %   16,800 peak-free series (exact references, noiseXu with and without its break, white noise); peaks that bias steep series are
 %   caught (alpha 4.5 and 6.5: every 10 and 18 Hz sine from 0.3% of the SD, and from 0.1% at fs 240), but shallow series and low-
 %   frequency peaks are caught only when larger, and some missed peaks still bias the estimate by up to 0.85 (alpha 2.5, 18 Hz,
@@ -68,7 +68,7 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 %   periodogram is recoloured, k comes from the data, and the band is fixed in Hz and starts above the lowest frequencies. Measured on exact
 %   references (fs 120-300 Hz, N 1000 and 3000, band 1-20 Hz), the variance of alpha is 1.92 times 1/sum(nu.^2), nu = log(lambda) - mean(log(lambda))
 %   (median of 32 conditions, range 1.73 to 2.07), and the SD is about twice 1/sqrt(m). The factor agrees with 35/18, but it is a measurement,
-%   not a result of Velasco's theorem; see validation/reportToleranceTable_v003.py.
+%   not a result of Velasco's theorem; see validation/reportToleranceTable.py.
 %
 % Requires base MATLAB only. References: Hurvich, C. M., & Chen, W. W. (2000). An efficient taper for potentially overdifferenced long-memory
 % time series. Journal of Time Series Analysis, 21(2), 155-180. Robinson, P. M. (1995). Gaussian semiparametric estimation of long range

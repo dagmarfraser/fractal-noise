@@ -1,16 +1,16 @@
 # The Python and R calls, explained for MATLAB users
 
-This page goes through every call `runIndependentReferences_v001` makes to a Python or R package. For each call it gives the settings used, the nearest MATLAB equivalent, and what to check to be sure the package was used correctly. The toolbox authors work in MATLAB. We used each package as its documentation describes, with its defaults wherever we could. The non-default choices are listed under "Choices that are ours" below. If you maintain one of these packages, or use it more than we do, and see a call that does not do what we say, please open an issue on the [fractal-noise repository](https://github.com/dagmarfraser/fractal-noise/issues). We will correct the script and the numbers.
+This page goes through every call `runIndependentReferences` makes to a Python or R package. For each call it gives the settings used, the nearest MATLAB equivalent, and what to check to be sure the package was used correctly. The toolbox authors work in MATLAB. We used each package as its documentation describes, with its defaults wherever we could. The non-default choices are listed under "Choices that are ours" below. If you maintain one of these packages, or use it more than we do, and see a call that does not do what we say, please open an issue on the [fractal-noise repository](https://github.com/dagmarfraser/fractal-noise/issues). We will correct the script and the numbers.
 
 ## How the three languages fit together
 
 MATLAB does all the scoring, so differences between packages cannot come from a different estimator.
 
 1. MATLAB writes a manifest (alpha, fs, N, number of series, seed for each cell) and, for surrogates, one CSV per source series.
-2. `independentRefs_v001.py` and `independentRefs_v001.R` read those files, call their packages, and write CSVs.
+2. `independentRefs.py` and `independentRefs.R` read those files, call their packages, and write CSVs.
 3. MATLAB reads every CSV and scores it with `estimateWhittleAlpha` over 1-20 Hz. For surrogates it also compares the velocity and acceleration noise.
 
-Each external program is started with `system(...)` (see `runChecked` in the MATLAB file), and a nonzero exit stops the run. The package versions are written to `versions.txt` at the start of each run; those behind `expected/` are in `versions_v001.txt`.
+Each external program is started with `system(...)` (see `runChecked` in the MATLAB file), and a nonzero exit stops the run. The package versions are written to `versions.txt` at the start of each run; those behind `expected/` are in `versions.txt`.
 
 ## Generators
 
@@ -20,9 +20,9 @@ alpha is the exponent of the power spectrum, P(f) proportional to 1/f^alpha. Som
 |---|---|---|---|
 | `colorednoise.powerlaw_psd_gaussian(alpha, N, random_state=seed)` (Python) | Exponent given directly as alpha. `fmin` left at its default, 0. `random_state` only sets the seed. | `noiseXu(N, alpha, 1, fs)`, or the bundled `fftnoise` given a 1/f^alpha amplitude | The package's own docstring: "exponent ... S(f) = (1 / f)**beta". The median estimate is within 0.03 of alpha in every cell. |
 | `neurodsp.sim.sim_powerlaw(n_seconds, fs, exponent=-alpha)` (Python) | NeuroDSP writes the spectrum as f^exponent, so exponent = -alpha. `f_range=None` (its default: no filter). | as above | The docstring: "P(f)=f^exponent", made by "spectrally rotating white noise" (Timmer and König 1995, like colorednoise). Within 0.04 in every cell. |
-| `neurodsp.sim.sim_frac_brownian_motion(n_seconds, fs, exponent=-alpha)` (Python) | Only at alpha 2 and 2.5. Its docstring gives exponent = -(2 hurst + 1) with the Hurst parameter between 0 and 1, so it covers exponents -1 to -3; higher alphas were not run (at -3 itself it stopped with a numerical error in our smoke test). `hurst` left at its default (None, so the exponent is used). | `exactRefSeries_v001(N, alpha)` with alpha in (1, 3) | Within 0.14 of alpha. |
-| `longmemo::simFGN0(n, H)`, summed k times (R) | Fractional Gaussian noise with H = (alpha0 + 1)/2, where alpha0 = alpha - 2k lies between -1 and 1 and k = floor((alpha + 1)/2). `cumsum` k times raises the exponent by 2k. No other settings. | `exactRefSeries_v001(N, alpha)`, which does the same with Davies-Harte fGn and `cumsum` | Gives almost the same biases as the MATLAB exact references (-0.16 at the worst cell for both), as it should if both are right. |
-| `fracdiff::fracdiff.sim(n, d = alpha0/2)$series`, summed k times (R) | ARFIMA(0, d, 0); d = alpha0/2 because an ARFIMA spectrum falls as f^-2d at low frequencies. `ar`, `ma`, `n.start` and the innovations left at their defaults (no AR or MA terms, Gaussian innovations, the package's default burn-in). | none in the toolbox; the closest is `exactRefSeries_v001` | Within 0.10 of alpha. |
+| `neurodsp.sim.sim_frac_brownian_motion(n_seconds, fs, exponent=-alpha)` (Python) | Only at alpha 2 and 2.5. Its docstring gives exponent = -(2 hurst + 1) with the Hurst parameter between 0 and 1, so it covers exponents -1 to -3; higher alphas were not run (at -3 itself it stopped with a numerical error in our smoke test). `hurst` left at its default (None, so the exponent is used). | `exactRefSeries(N, alpha)` with alpha in (1, 3) | Within 0.14 of alpha. |
+| `longmemo::simFGN0(n, H)`, summed k times (R) | Fractional Gaussian noise with H = (alpha0 + 1)/2, where alpha0 = alpha - 2k lies between -1 and 1 and k = floor((alpha + 1)/2). `cumsum` k times raises the exponent by 2k. No other settings. | `exactRefSeries(N, alpha)`, which does the same with Davies-Harte fGn and `cumsum` | Gives almost the same biases as the MATLAB exact references (-0.16 at the worst cell for both), as it should if both are right. |
+| `fracdiff::fracdiff.sim(n, d = alpha0/2)$series`, summed k times (R) | ARFIMA(0, d, 0); d = alpha0/2 because an ARFIMA spectrum falls as f^-2d at low frequencies. `ar`, `ma`, `n.start` and the innovations left at their defaults (no AR or MA terms, Gaussian innovations, the package's default burn-in). | none in the toolbox; the closest is `exactRefSeries` | Within 0.10 of alpha. |
 | `arfima::arfima.sim(n, model = list(dfrac = alpha0/2, dint = k))` (R) | The same ARFIMA(0, d, 0), but the package integrates k times itself (`dint`), so we do not `cumsum`. Everything else at its defaults. Returns exactly n values. | as above | Within 0.09 of alpha. Agreement with `fracdiff`, which we integrate ourselves, checks the integration step both ways. |
 
 ## Surrogates

@@ -31,12 +31,12 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   and acceleration noise 1.00-1.02 of the residual's (median), with alpha
 %   held by the selection step. The 1.x construction failed that check
 %   (1-27% of surrogates more than 0.5 too shallow at alpha 3-6; see
-%   validation/checkShapeNoiseEndMatched_v001.m and
-%   validation/checkShapeNoiseMechanism_v001.m).
+%   validation/checkShapeNoiseLegacyVsEndMatched.m and
+%   validation/checkShapeNoiseMechanism.m).
 %
 %   RANGE, measured against known truth on exact references (k-fold integrated fractional Gaussian noise, no low-frequency break;
 %   fs 120, 133, 240, 300 Hz; N 1000 and 3000; band 1-20 Hz; 200 series per cell; default MinLength 120). Runs, md5s and tables:
-%   validation/rangeEvidence_v002.md (v001 holds the same runs with MinLength 32).
+%   validation/rangeEvidence.md (which also gives the failure rates with MinLength 32).
 %   A failure is an error or no accepted draw. Alpha is the generator's exponent, because failure follows it and not the in-band slope:
 %   alpha 3.05 has an in-band slope of only 2.35-2.61 and still fails like alpha 2.95.
 %     alpha -0.75 to 2.5   validated: at most 1.3% of series fail (3.5% in the worst configuration)
@@ -51,7 +51,7 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   Steeper series work when they have a low-frequency break or leak. noiseXu with Phi 0.99 is accepted in at least 98% of series up to an
 %   in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7. Two public tablet datasets, each axis alone after
 %   stripping K = 1 harmonic, AlphaBand [1 20]: 187 of 188 axes accepted (Cook et al., controls) and 690 of 718 (96.1%; Hickman et al.,
-%   placebo), 96.4% of the 611 with a residual alpha above 5 (validation/tabletSmoothing/checkRealAcceptance_v001).
+%   placebo), 96.4% of the 611 with a residual alpha above 5 (validation/tabletSmoothing/checkRealAcceptance).
 %   The exponent itself is limited by estimateWhittleAlpha: within 0.08 of the in-band slope for alpha -1.5 to 9.5, and an error when the
 %   estimate reaches AlphaBounds [-2 10] (45% of series at alpha -2, 33% at alpha 10).
 %   Random phases keep the amplitude spectrum only: non-Gaussian structure in the residual is not reproduced.
@@ -105,10 +105,10 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %                  Below about 120 samples a segment is often too short for estimateWhittleAlpha (its DFA pre-estimate needs
 %                  100 samples after differencing). On the exact-reference grids, 120 removed every segmentAlpha failure caused
 %                  by a too-short segment; those series now end in noSegment, and failure rates rose by at most 2.6 percentage
-%                  points (validation/rangeEvidence_v002.md). Lower it only if you check the exponent yourself.
+%                  points (validation/rangeEvidence.md). Lower it only if you check the exponent yourself.
 %   AlphaBand    - [fLow fHigh] for estimateWhittleAlpha, in the units of fs (0 < fLow < fHigh < fs/2), or "kinematic"
 %                  ([1, min(20, fs/2 - 1)] Hz; on exact references at fs 120 and 133 it had less bias and scatter than 1-10 Hz,
-%                  validation/bandChoice_v001.md; at fs 100 its bias reaches about 0.1). A broad bump, a noise floor or a device
+%                  validation/bandChoice.md; at fs 100 its bias reaches about 0.1). A broad bump, a noise floor or a device
 %                  filter inside the band biases the exponent whatever the band: plot the spectrum. NOT GIVEN: the kinematic
 %                  band is used with the warning "shapeNoise:defaultAlphaBand", because it assumes Hz-scale movement
 %                  data; for any other data pass the band you mean. An invalid band is an error ("shapeNoise:alphaBand").
