@@ -148,6 +148,7 @@ M = [
  mk("P6", "shapeNoise", SN, "peak hit not recorded", "peakInBand(ch) = true;", "peakInBand(ch) = false;")
  mk("I1", "estimateIRASA", IR, "IRASA reverts to the pre-2.0 resampling bug", "isIrasa = options.Resampling == ""irasa"";", "isIrasa = false;")
  mk("I7", "estimateIRASA", IR, "FieldTrip failure not reported", "warning(""estimateIRASA:FieldTripFailed"",", "warning(""estimateIRASA:mutated"",")
+ mk("I8", "estimateIRASA", IR, "mean not removed", "x = x - mean(x);", "x = x + 0;")
  mk("I2", "estimateIRASA", IR, "mean instead of median over Hset", "fractalPower = median(pairMeans, 2, ""omitnan"");", "fractalPower = mean(pairMeans, 2, ""omitnan"");")
  mk("I3", "estimateIRASA", IR, "band check fHigh*max(Hset) < fs/2 removed", "if options.Resampling == ""irasa"" && highestNeeded >= fs / 2", "if false")
  mk("I4", "estimateIRASA", IR, "prewhitened copies not recoloured", "pairMeans(:, i) = divideByGain(pairMeans(:, i), pairGain);", "pairMeans(:, i) = pairMeans(:, i);")

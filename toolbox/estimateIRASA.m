@@ -17,7 +17,7 @@ function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA( .
 %   minus the slope of that spectrum on log-log axes over [fLow, fHigh].
 %
 % INPUTS:
-%   x     - Time series, real column vector.
+%   x     - Time series, real column vector. Its mean is removed first (not under "legacy").
 %   fs    - Sampling rate, Hz.
 %   fLow  - Lower edge of the fitting band, Hz.
 %   fHigh - Upper edge of the fitting band, Hz; fHigh*max(Hset) must be below fs/2.
@@ -118,6 +118,9 @@ if numel(x) - options.Prewhiten < 8
 end
 
 %% Power-law part of the spectrum, and its slope and size
+if options.Resampling == "irasa"
+    x = x - mean(x);                                 % resampling a constant offset leaves edge steps
+end
 spectrum = irasaSpectrum(x, fs, options);
 fVec = spectrum.frequency;
 pFractal = spectrum.fractalPower;

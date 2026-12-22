@@ -5,7 +5,7 @@
 
 ## v2.1.0 -- 2026-12-22
 
-One result changes: `sigmaEst` of `estimateIRASA`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
+Two results change, both of `estimateIRASA`: `sigmaEst`, and every estimate from a series whose mean is not zero. Everything else a function returns is the same, apart from the new errors and warnings listed here.
 
 - `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
   119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
@@ -13,6 +13,9 @@ One result changes: `sigmaEst` of `estimateIRASA`. Everything else a function re
 - `sigmaEst` of `estimateIRASA` was sqrt(2) times (about 1.41) too large. It is now the square root of the integral of the one-sided spectrum, so it is
   close to the SD of steep noise. If you used the old value as the size of simulated noise, that noise was 1.41 times too large. The exponent is not
   affected. `Resampling="legacy"` keeps the old value, to reproduce earlier results.
+- `estimateIRASA` removes the mean of `x` first. Before, a constant offset leaked into the band and raised the exponent: by up to 0.76 for an offset of
+  100 times the SD, and by 0.02 at most for the small means of noise itself. With `Prewhiten` the offset never mattered. `Resampling="legacy"` keeps the
+  old behaviour.
 - New warning `estimateIRASA:FieldTripFailed`, when FieldTrip is found but its analysis fails. Only `ftInfo.message` said so before.
 - `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
 - New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and

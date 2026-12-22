@@ -19,6 +19,15 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testOffsetDoesNotChangeTheEstimate(testCase)
+            % A constant offset is not noise. Before v2.1.0 an offset of 100 raised alphaEst by up to 0.76.
+            rng(4);
+            x = noiseXu(3000, 2, 1, 240);
+            [a, s] = estimateIRASA(x, 240, 1, 20);
+            [aOffset, sOffset] = estimateIRASA(x + 100, 240, 1, 20);
+            testCase.verifyEqual([aOffset, sOffset], [a, s], "AbsTol", 1e-9);
+        end
+
         function testFieldTripFailureWarns(testCase)
             % A stand-in FieldTrip whose analysis always fails, in a temporary folder ahead of any real one.
             standIn = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
@@ -124,6 +133,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
             % estimator it claims to be.
             rng(11);
             x = randn(2048, 1);
+            x = x - mean(x);                         % as estimateIRASA does
             fs = 100;
             [pDirect, fDirect] = pmtm(x, 4, [], fs);
 
