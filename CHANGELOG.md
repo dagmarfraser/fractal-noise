@@ -11,6 +11,10 @@ No change to what any function computes.
   purpose, inputs, outputs, limits and one example. Function names, argument order and defaults are the same. 1,523 calls covering every function,
   option and error gave the same outputs, warnings, error messages and next random number, bit for bit. The measurements that filled the help are now
   in `validation/measuredLimits.md`.
+- Corrected in the `shapeNoise` help: the level q(n) is not close to 2 ln n (6.96 against 9.57 at n = 120), so the help gives its values; the wrap adds at
+  most 3.0%, 1.1% and 0.4% of the first-difference energy at 280, 1000 and 3000 samples, not 4%, 1.4% and 0.5%; and the statement about real recordings
+  cited scripts that use synthetic noise only. It now names two public datasets and the script that checks them. The code always used the exact q.
+  Corrected in the `harmonicTemplate` help: the length of the cropped residual was wrong; `info.index` gives the samples it covers.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
   `checkShapeNoiseLowAlpha` and `_v006` is `checkShapeNoiseHighAlpha`; `reportToleranceTable_v001` is `computeToleranceTable`. `checkNyquistKernel` now runs

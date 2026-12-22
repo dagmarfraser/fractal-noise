@@ -16,9 +16,9 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %      it, and the jump spreads over all frequencies (Schreiber & Schmitz 2000). The ends meet
 %      when the wrap-around step, and each of the two wrapped second differences, is no larger
 %      than the largest expected among the segment's own L-1 steps (L-2 second differences).
-%      That level is q(n) = chi2inv(1 - 1/n, 1), about 2 ln n, times the mean squared step, so
-%      there is no tolerance to choose (SegmentRule "detect"). Each channel takes its own best
-%      segment of that common length.
+%      That level is q(n) = chi2inv(1 - 1/n, 1) times the mean squared step (q is 7.0, 10.8 and
+%      12.9 for n = 120, 1000 and 3000), so there is no tolerance to choose (SegmentRule
+%      "detect"). Each channel takes its own best segment of that common length.
 %   2. Surrogate. Keep the FFT amplitudes of the segment, draw every phase at random, remove the
 %      mean and scale to the segment's standard deviation.
 %   3. Alpha selection. Accept a draw when its exponent (estimateWhittleAlpha) is within AlphaTol
@@ -26,13 +26,13 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %
 %   The surrogate has length L, not numel(resid), and whatever you add the noise to must have
 %   length L too. Under "detect" the wrap adds at most q(L-1)/(L-1) to the energy of the first
-%   difference (about 4% at L 280, 1.4% at 1000, 0.5% at 3000).
+%   difference (3.0% at L 280, 1.1% at 1000, 0.4% at 3000).
 %
-%   Validated on real template-subtracted hand-movement residuals from several datasets: filtered
-%   velocity and acceleration noise 1.00-1.02 of the residual's (median), with alpha held by the
-%   selection step. The 1.x construction failed that check (1-27% of surrogates more than 0.5 too
-%   shallow at alpha 3-6; see validation/checkShapeNoiseLegacyVsEndMatched.m and
-%   validation/checkShapeNoiseMechanism.m).
+%   On two public tablet datasets the surrogate keeps the velocity and acceleration noise of the
+%   segment it was built from: median ratio 1.00 (validation/tabletSmoothing/
+%   checkSurrogateDerivatives). The 1.x construction made 1-27% of its surrogates more than 0.5 too
+%   shallow, on synthetic noise of alpha 3 to 6 (validation/checkShapeNoiseLegacyVsEndMatched.m and
+%   checkShapeNoiseMechanism.m).
 %
 % INPUTS:
 %   resid - Residual, real N-by-C matrix (one column per channel, e.g. the two axes of a

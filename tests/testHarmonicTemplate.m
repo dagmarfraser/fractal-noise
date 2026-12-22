@@ -93,7 +93,7 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
 end
 
 function [resX, resY] = runnerTemplateSubtract(x, y, fs, f0, nH, nCW, endAnchored)
-% Copied from PowerLawSimulationPreReg/src/runLoopClosureFftnoise_v028.m (templateSubtract_local), returning the cropped residual.
+% The windowed template of the original analysis script (not in this repository), returning the cropped residual.
     N   = numel(x);
     win = round(nCW/f0*fs);
     hop = round(win/2);
