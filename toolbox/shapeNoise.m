@@ -107,8 +107,9 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %                  by a too-short segment; those series now end in noSegment, and failure rates rose by at most 2.6 percentage
 %                  points (validation/rangeEvidence_v002.md). Lower it only if you check the exponent yourself.
 %   AlphaBand    - [fLow fHigh] for estimateWhittleAlpha, in the units of fs (0 < fLow < fHigh < fs/2), or "kinematic"
-%                  ([1, min(20, fs/2 - 1)] Hz, the band validated on hand-movement residuals at fs 240; below fs 160 Hz its upper edge
-%                  exceeds 25% of Nyquist, so choose a lower one). NOT GIVEN: the kinematic
+%                  ([1, min(20, fs/2 - 1)] Hz; on exact references at fs 120 and 133 it had less bias and scatter than 1-10 Hz,
+%                  validation/bandChoice_v001.md; at fs 100 its bias reaches about 0.1). A broad bump, a noise floor or a device
+%                  filter inside the band biases the exponent whatever the band: plot the spectrum. NOT GIVEN: the kinematic
 %                  band is used with the warning "shapeNoise:defaultAlphaBand", because it assumes Hz-scale movement
 %                  data; for any other data pass the band you mean. An invalid band is an error ("shapeNoise:alphaBand").
 %   CheckUncovered - true (default): exact-zero stretches of 3 or more samples at either end are an error
@@ -124,7 +125,7 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 % OUTPUTS:
 %   n    - L-by-C surrogate ("endMatched"), or numel(resid)-by-1 ("legacy").
 %   info - "endMatched": AlphaBand (the [fLow fHigh] actually used), SegmentRule, i0, i1 (1-by-C segment start and end
-%          in resid), L, Lfrac (L/N), cJump, cSlip, cSlipMax (squared wrap
+%          in resid; compare a surrogate with resid(i0:i1), the segment it was built from, not the whole record), L, Lfrac (L/N), cJump, cSlip, cSlipMax (squared wrap
 %          step, mean and larger wrapped second difference, over the
 %          segment's mean terms; 1-by-C), qJ, qS (the "detect" levels at L),
 %          alphaTarget, nDraw, accepted, dAlpha, nEstFail (draws whose alpha

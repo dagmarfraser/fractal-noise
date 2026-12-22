@@ -27,6 +27,13 @@ No change to what any function computes.
 - Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence_v001.md` and `_v002.md`)
   pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance_v001`:
   187 of 188 axes (Cook et al., controls) and 690 of 718 (Hickman et al., placebo). The entries for v2.0.0 below keep the old figure as history.
+- Band advice corrected (README "Choosing the band", `shapeNoise` help): it told users below fs 160 Hz to pick a lower band than 1-20 Hz. On exact
+  references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice_v001.md`, with the runner, comparison
+  script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
+  with the segment it was built from.
+- `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
+  `validation/checkTemplateKnee_v001`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
+- Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 
 ## v2.0.0 -- 2026-11-22
