@@ -1,56 +1,61 @@
 function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
-%HARMONICTEMPLATE Windowed harmonic-regression template: strip a periodic component, keep the residual.
+%HARMONICTEMPLATE Strip a periodic component with a windowed harmonic regression; keep the residual.
 %
 %   [resid, fit, info] = harmonicTemplate(x, fs, f0, K)
-%   [resid, fit, info] = harmonicTemplate(x, fs, [], K, F0Band=[fLow fHigh])   % f0 from the record's spectral peak
+%   [resid, fit, info] = harmonicTemplate(x, fs, [], K, F0Band=[fLow fHigh])   % estimate f0
 %   [___] = harmonicTemplate(___, Window=4, EndAnchored=true, Trend=true, Crop=true)
 %
-%   Fits, in overlapping Hann-weighted windows of Window cycles of f0 (hop half a window), a constant, an optional linear
-%   trend and K harmonics of f0 (a cosine and sine at each of f0, 2 f0, ..., K f0) by weighted least squares, subtracts the
-%   fit and overlap-adds the pieces. With EndAnchored an extra final window ends on the last sample, so every sample is
-%   covered. The residual is what shapeNoise takes: pass it (Crop=true) straight in.
+% METHOD: in overlapping Hann-weighted windows (Window cycles of f0 long, stepped by half a
+%   window) fit a constant, an optional linear trend and K harmonics (a cosine and a sine at f0,
+%   2 f0, ..., K f0) by weighted least squares. Subtract the fit and average the overlapping
+%   residuals. The residual can go straight into shapeNoise.
 %
-%   THIS IS A TEMPLATE, NOT A SELECTOR. K and Window are yours to choose. K = 1 removes only the fundamental. A harmonic whose
-%   amplitude is no larger than the noise next to it is noise, and removing it carves a notch in the noise and flattens its
-%   fitted exponent; a harmonic that really is in the movement and is left behind stays in the "noise". The count K and the window
-%   are the decisions that matter, so report them, and report a ladder of K if the exponent of the residual or anything
-%   built on it moves with K. harmonicContent shows how many harmonics stand above the noise in your record.
+%   K AND WINDOW ARE YOUR CHOICE; this function does not select them. Removing a harmonic that is
+%   no larger than the noise next to it carves a notch in the noise and flattens its exponent.
+%   Leaving in a harmonic that is really there counts movement as noise. Report K and Window, and
+%   repeat with several K if a result moves with K. harmonicContent shows how many harmonics stand
+%   above the noise in your record.
 %
 % INPUTS:
 %   x    - Real N-by-C matrix (one column per channel) or a vector; finite.
-%   fs   - Sampling rate, in cycles per unit of time (any consistent unit; f0 and F0Band use the same unit).
-%   f0   - Fundamental frequency (> 0, below fs/(2 K)), one value for all channels, or [] to estimate it.
+%   fs   - Sampling rate, in cycles per unit of time (f0 and F0Band use the same unit).
+%   f0   - Fundamental frequency (> 0), one value for all channels, or [] to estimate it.
 %   K    - Number of harmonics (positive integer; K f0 must be below fs/2).
-%   F0Band - Name-value. [fLow fHigh] in the units of fs for the estimate: the highest peak of the detrended record's
-%          zero-padded FFT magnitude, per channel; if the channel estimates agree within 20% their mean is used, else the
-%          estimate of the channel with the larger peak. REQUIRED when f0 is []: there is no default band.
-%          Keep the band narrow around the expected tempo: on steep noise the highest peak can sit at the band's low edge, and the
-%          estimate is then wrong without any error.
-%   Window - Name-value. Window length in cycles of f0 (default 4, at least 2). The window is at least 2 cycles and at most N samples.
-%   EndAnchored - Name-value. Add a final window that ends on the last sample (default true).
-%   Trend  - Name-value. Include a linear trend in each window (default true).
-%   Crop   - Name-value. Drop floor(window/4) samples at each end (default true), where the overlap-add weights are small
-%          and the residual is least reliable; info.index gives the kept samples. false returns the full length.
+%   F0Band      - [fLow fHigh], required when f0 is []: the highest spectral peak in this band
+%                 is taken. If the channels agree within 20% their mean is used, else the channel
+%                 with the larger peak. Keep the band narrow around the expected frequency: on
+%                 steep noise the highest peak can sit at the low edge of the band, and the
+%                 estimate is then wrong without any error.
+%   Window      - Window length in cycles of f0 (default 4, at least 2).
+%   EndAnchored - Add a final window that ends on the last sample (default true).
+%   Trend       - Include a linear trend in each window (default true).
+%   Crop        - Drop about a quarter of a window at each end, where the residual is least
+%                 reliable (default true). false returns the full length.
 %
 % OUTPUTS:
-%   resid - The residual: (N - 2 floor(window/4))-by-C if Crop, else N-by-C.
-%   fit   - The fitted template over the same samples as resid.
-%   info  - Struct: f0, K, WindowSamples, Hop, nWindows, index = [first last] of the returned samples in x, Covered
-%           (true when every returned sample received a window), Crop.
+%   resid - The residual, for samples info.index(1) to info.index(2) of x.
+%   fit   - The fitted template over the same samples.
+%   info  - Struct: f0, K, WindowSamples, Hop (samples between windows), nWindows, index
+%           ([first last] sample of x returned), Covered (true when every returned sample was in
+%           a window) and Crop.
 %
-% ERRORS (fail loud): non-finite or non-real x, a record shorter than one window ("harmonicTemplate:tooShort": no window fits,
-%   so no template exists; the function does not return zeros), f0 [] without F0Band, K f0 at or above fs/2.
+% ERRORS: harmonicTemplate:nonFinite, f0Band (f0 is [] and F0Band is missing or invalid), f0,
+%   nyquist, and tooShort (no window fits; the function does not return zeros).
 %
 % EXAMPLE:
-%   t = (0:1/100:30)';  x = 3*sin(2*pi*0.5*t) + cumsum(randn(size(t)))*0.05;
-%   [r, ~, info] = harmonicTemplate(x, 100, 0.5, 1);   % the 0.5 Hz fundamental removed
+%   t = (0:1/100:30)';
+%   x = 3*sin(2*pi*0.5*t) + 0.05*cumsum(randn(size(t)));
+%   resid = harmonicTemplate(x, 100, 0.5, 1);        % the 0.5 Hz fundamental removed
 %
-% The construction generalises a windowed harmonic regression to any number of channels; a record shorter than one window
-% is an error, not a zero residual. Related methods: dynamic harmonic regression (Young, Pedregal
-% & Tych 1999, J Forecasting 18, 369-394), and time-varying harmonic removal in overlap-add frames (Zivanovic et al. 2023,
-% Mech Syst Signal Process 189, 110043).
+% RELATED METHODS:
+%   Young, P. C., Pedregal, D. J., & Tych, W. (1999). Dynamic harmonic regression. Journal of
+%     Forecasting, 18, 369-394.
+%   Zivanovic et al. (2023). Mechanical Systems and Signal Processing, 189, 110043 (time-varying
+%     harmonics in overlap-add frames).
 %
 % See also: harmonicContent, shapeNoiseWrapper, shapeNoise, estimateWhittleAlpha
+%
+% Toolbox: fractalnoise
 
 arguments
     x double {mustBeReal, mustBeNonempty}
@@ -63,62 +68,88 @@ arguments
     options.Trend (1, 1) logical = true
     options.Crop (1, 1) logical = true
 end
-if isvector(x), x = x(:); end
-[N, C] = size(x);
-if any(~isfinite(x), "all"), error("harmonicTemplate:nonFinite", "x contains NaN or Inf."); end
+
+%% Check the inputs
+if isvector(x)
+    x = x(:);
+end
+[nSamples, nChannels] = size(x);
+if any(~isfinite(x), "all")
+    error("harmonicTemplate:nonFinite", "x contains NaN or Inf.");
+end
 if isempty(f0)
-    if any(isnan(options.F0Band)) || options.F0Band(1) <= 0 || options.F0Band(2) <= options.F0Band(1) || options.F0Band(2) >= fs/2
-        error("harmonicTemplate:f0Band", "f0 is [] so F0Band = [fLow fHigh] (0 < fLow < fHigh < fs/2) is required: there is no default band.");
-    end
-    f0 = estimateFundamental(x, fs, options.F0Band);
+    f0 = findFundamental(x, fs, options.F0Band, "harmonicTemplate");
 end
-if ~(f0 > 0), error("harmonicTemplate:f0", "f0 must be positive."); end
-if K * f0 >= fs / 2, error("harmonicTemplate:nyquist", "K*f0 = %g is not below fs/2 = %g.", K * f0, fs / 2); end
+if ~(f0 > 0)
+    error("harmonicTemplate:f0", "f0 must be positive.");
+end
+if K * f0 >= fs / 2
+    error("harmonicTemplate:nyquist", "K*f0 = %g is not below fs/2 = %g.", K * f0, fs / 2);
+end
 
-win = round(options.Window / f0 * fs);  win = min(win, N);  win = max(win, round(2 / f0 * fs));
-hop = round(win / 2);
-if win > N || win < 2 * (2 * K + 2)
+%% Place the windows
+shortestWindow = round(2 / f0 * fs);                 % two cycles of f0, in samples
+windowLength = min(round(options.Window / f0 * fs), nSamples);
+windowLength = max(windowLength, shortestWindow);
+hop = round(windowLength / 2);
+nCoefficients = 2 * K + 2;                           % constant, trend, K cosines, K sines
+if windowLength > nSamples || windowLength < 2 * nCoefficients
     error("harmonicTemplate:tooShort", ...
-        "The record (%d samples) is shorter than one template window (%d samples = %g cycles of f0 = %g, at least 2 cycles): no template can be fitted.", ...
-        N, max(win, round(2 / f0 * fs)), options.Window, f0);
+        "The record (%d samples) is shorter than one template window (%d samples = %g cycles " + ...
+        "of f0 = %g, at least 2 cycles): no template can be fitted.", ...
+        nSamples, windowLength, options.Window, f0);
 end
-starts = 1:hop:(N - win + 1);
-if options.EndAnchored && starts(end) + win - 1 < N, starts(end + 1) = N - win + 1; end
-
-res = zeros(N, C);  ww = zeros(N, 1);
-tw = (0:win - 1)' / fs;  han = 0.5 * (1 - cos(2 * pi * (0:win - 1)' / (win - 1)));
-D = ones(win, 1);  if options.Trend, D = [D, tw]; end
-for h = 1:K, D = [D, cos(2 * pi * h * f0 * tw), sin(2 * pi * h * f0 * tw)]; end %#ok<AGROW>
-Dw = D .* han;
-for s = starts
-    e = s + win - 1;
-    b = Dw \ (x(s:e, :) .* han);
-    res(s:e, :) = res(s:e, :) + (x(s:e, :) - D * b) .* han;
-    ww(s:e) = ww(s:e) + han;
+windowStarts = 1:hop:(nSamples - windowLength + 1);
+lastCovered = windowStarts(end) + windowLength - 1;
+if options.EndAnchored && lastCovered < nSamples
+    windowStarts(end + 1) = nSamples - windowLength + 1;
 end
-covered = ww > 0;
-res(covered, :) = res(covered, :) ./ ww(covered);
 
+%% Fit and subtract the template in each window
+sampleInWindow = (0:windowLength - 1)';
+hann = 0.5 * (1 - cos(2 * pi * sampleInWindow / (windowLength - 1)));
+design = harmonicDesign(sampleInWindow / fs, f0, K, options.Trend);
+weightedDesign = design .* hann;
+
+residualSum = zeros(nSamples, nChannels);
+weightSum = zeros(nSamples, 1);
+for first = windowStarts
+    samples = first:first + windowLength - 1;
+    coefficients = weightedDesign \ (x(samples, :) .* hann);
+    windowResidual = x(samples, :) - design * coefficients;
+    residualSum(samples, :) = residualSum(samples, :) + windowResidual .* hann;
+    weightSum(samples) = weightSum(samples) + hann;
+end
+
+% Weighted average where windows overlap
+covered = weightSum > 0;
+fullResidual = residualSum;
+fullResidual(covered, :) = residualSum(covered, :) ./ weightSum(covered);
+
+%% Crop the ends, where the weights are small
 if options.Crop
-    cl = max(round(win / 4), 1);  first = cl;  last = min(max(N - cl, first + 100), N);
+    quarterWindow = max(round(windowLength / 4), 1);
+    first = quarterWindow;
+    last = min(max(nSamples - quarterWindow, first + 100), nSamples);
 else
-    first = 1;  last = N;
+    first = 1;
+    last = nSamples;
 end
-resid = res(first:last, :);  fit = x(first:last, :) - resid;
-info = struct("f0", f0, "K", K, "WindowSamples", win, "Hop", hop, "nWindows", numel(starts), "index", [first last], ...
+resid = fullResidual(first:last, :);
+fit = x(first:last, :) - resid;
+info = struct("f0", f0, "K", K, "WindowSamples", windowLength, "Hop", hop, ...
+    "nWindows", numel(windowStarts), "index", [first last], ...
     "Covered", all(covered(first:last)), "Crop", options.Crop);
 end
 
-function f0 = estimateFundamental(x, fs, band)
-% highest peak of the detrended record's zero-padded FFT magnitude in the band, per channel
-[N, C] = size(x);  nfft = 2^nextpow2(4 * N);  fa = (0:nfft - 1)' * fs / nfft;
-idx = find(fa >= band(1) & fa <= band(2));
-if isempty(idx), error("harmonicTemplate:f0Band", "F0Band [%g %g] contains no FFT bin of this record.", band(1), band(2)); end
-pk = zeros(1, C);  fp = zeros(1, C);
-for c = 1:C
-    s = x(:, c) - mean(x(:, c));  t = (0:N - 1)' / fs;  s = s - [ones(N, 1), t] * ([ones(N, 1), t] \ s);
-    m = abs(fft(s, nfft));  [pk(c), j] = max(m(idx));  fp(c) = fa(idx(j));
+function design = harmonicDesign(time, f0, K, includeTrend)
+%HARMONICDESIGN Regression columns: constant, optional trend, then a cosine and sine per harmonic.
+design = ones(numel(time), 1);
+if includeTrend
+    design = [design, time];
 end
-if C == 1 || all(abs(fp - fp(1)) / max(fp(1), eps) < 0.2), f0 = mean(fp);
-else, [~, c] = max(pk);  f0 = fp(c); end
+for h = 1:K
+    phase = 2 * pi * h * f0 * time;
+    design = [design, cos(phase), sin(phase)]; %#ok<AGROW> a handful of columns
+end
 end

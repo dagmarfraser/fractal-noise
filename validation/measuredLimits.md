@@ -1,0 +1,49 @@
+# Measured limits of the toolbox functions
+
+The help of each function states its limits in a line or two. The measurements behind those lines are here, with the script that made each one. Up to v2.0.0 they were in the help text itself.
+
+"Exact references" are k-fold integrated fractional Gaussian noise (`exactReference/exactRefSeries.m`): the exponent is known and there is no low-frequency break.
+
+## estimateWhittleAlpha
+
+**Accuracy.** Within 0.08 of the in-band slope for alpha -1.5 to 9.5 (exact references, band 1-20 Hz). An error when the estimate reaches `AlphaBounds` [-2 10]: 45% of series at alpha -2 and 33% at alpha 10. On exact references and on `noiseXu` output at fs 133 and 240 Hz, N 1000 and 3000, alpha 2.5 to 6.5, it is within 0.11 of the nominal exponent.
+
+**Why not a whole-record spectrum.** Multitaper spectra of the whole record, and IRASA computed on them, are biased at steep alpha when the noise has no low-frequency break: on exact references they read 2 too low to 4 too high at alpha 4 to 6.5, depending on fs and N.
+
+**Why the Hann taper** (`compareHannTaper.m`). If the rough DFA exponent gives a differencing order k that is one too low, the differenced series is still non-stationary, and an untapered periodogram leaks low-frequency power into the band. With k forced one too low, the median bias is -0.43 to -0.48 without the taper and within 0.03 with it. The price is about 1.4 times the standard deviation when k is right. This is the textbook trade: the untapered estimate is consistent only for d < 1 (alpha < 2), and the cosine bell extends that to d < 1.5 at a variance factor of 35/18 (Velasco 1999, pp. 93-94, 97, 101). Tapering and low-frequency trimming of differenced data are both needed under smooth trends (Hurvich, Lang and Soulier 2005).
+
+**Sampling error** (`reportToleranceTable.py`). For an untapered local Whittle estimate from m frequencies near zero, the estimate of H has asymptotic variance 1/(4m) (Robinson 1995, Theorem 2), so SD(alpha) = 1/sqrt(m), because alpha = 2H - 1. Tapering inflates the variance. Hurvich and Chen (2000) obtain 1.5/(4m) for their own complex-valued taper. For a full cosine-bell (Hann) taper on the undifferenced series, using all Fourier frequencies from the second upward, Velasco (1999, p. 101, remark after Theorem 6, and Equation 10) gives a factor of 35/18 (1.94), that is (35/18)/(4m), for d < 3/2 and no drift. That remark does not cover this estimator: here the taper follows k differences and the periodogram is recoloured, k comes from the data, and the band is fixed in Hz and starts above the lowest frequencies. Measured on exact references (fs 120-300 Hz, N 1000 and 3000, band 1-20 Hz), the variance of alpha is 1.92 times 1/sum(nu.^2), with nu = log(lambda) - mean(log(lambda)) (median of 32 conditions, range 1.73 to 2.07), and the SD is about twice 1/sqrt(m). The factor agrees with 35/18, but it is a measurement and not a result of Velasco's theorem.
+
+**Peaks** (`checkWhittlePeak.m`, `calibratePeakCheck.m`). With a 10 Hz sine added to exact references (amplitude a fraction of the SD of the series, band 1-20 Hz), the median moved from 2.52 to 1.01 at 10% for alpha 2.5, and from 4.52 to -0.64 at 1% for alpha 4.5. `estimateIRASA` with `Prewhiten` = k stayed within 0.18 of the peak-free value. The peak check gave no warning in 16,800 peak-free series (exact references, `noiseXu` with and without its break, white noise). It catches the peaks that bias steep series (alpha 4.5 and 6.5: every 10 and 18 Hz sine from 0.3% of the SD, and from 0.1% at fs 240). On shallow series, and at low frequencies, it catches only larger peaks, and some missed peaks still bias the estimate by up to 0.85 (alpha 2.5, 18 Hz, 1%; fs 133, N 1000). It cannot see a broad bump.
+
+## shapeNoise
+
+**Range.** `rangeEvidence.md` has the tables. Alpha there is the exponent of the generator, because failure follows it and not the slope in the band. Real recordings: `tabletSmoothing/checkRealAcceptance.m`.
+
+**Noise with a break.** `noiseXu` with `Phi` 0.99 is accepted in at least 98% of series up to an in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7.
+
+**AlphaTol 0.3** (`reportToleranceTable.py`). About 2 standard deviations of `estimateWhittleAlpha` over 1-20 Hz (1.1 to 3.5 across fs 120-300 Hz and N 1000-3000). If draws centre on the target, 20 draws accept at least 99% of channels for any standard deviation up to 1.1, so repeated failure points to surrogates centred away from the target.
+
+**MinLength 120** (`rangeEvidence.md`). The DFA inside `estimateWhittleAlpha` needs 100 samples after differencing. On the exact-reference grids, 120 removed every `segmentAlpha` failure caused by a segment that was too short; those series now end in `noSegment`, and failure rates rose by at most 2.6 percentage points over `MinLength` 32.
+
+**The kinematic band** (`bandChoice.md`). On exact references at fs 120 and 133 Hz, 1-20 Hz had less bias and scatter than 1-10 Hz. At fs 100 its bias reaches about 0.1.
+
+**The 1.x construction** (`checkShapeNoiseLegacyVsEndMatched.m`, `checkShapeNoiseMechanism.m`). 1-27% of its surrogates were more than 0.5 too shallow at alpha 3 to 6.
+
+## summariseShapeNoiseBatch
+
+The 99% standard comes from exact references (alpha 0.5 to 4.5, fs 133 and 240 Hz, N 1000 and 3000), where at least 99% of channels that pass the segment rule are accepted within `MaxDraw` = 20.
+
+## estimateIRASA
+
+`irasaOptions/checkIRASAOptions.m` and `reportIRASAOptions.py`: N 3000, band 1-20 Hz, fs 100 and 240 Hz, alpha 1.5 to 5.5, 10 series per cell, no peaks; measured 2026-11-21 with `Resampling="irasa"`, and `"legacy"` on the same series.
+
+- The default (multitaper, no prewhitening) depends on the noise and not only on alpha. With a low-frequency break (`noiseXu`, default `Phi`) it is within 0.12 up to alpha 5.5.
+- On break-free noise (exact references, or `noiseXu` with `Phi` = 1) it overshoots from alpha 3.5 at fs 240 (+0.5 to +0.6 at 3.5, +1.7 to +2.0 at 4.5), and it collapses at alpha 5.5, fs 100 (-2.1).
+- `PSD="welch"` alone reduces this but does not remove it (+0.3 to +0.5 at alpha 4.5 and above).
+- `Prewhiten` = k, with either spectrum, keeps the bias within 0.29 on all three generators (`estimateWhittleAlpha`: 0.22 on the same series).
+- `"legacy"` gives nearly the same figures on these peak-free series (at most 0.19 apart in any cell; prewhitened worst case 0.23). What separates the two is peak removal, which these series do not test: under `"legacy"` a 10 Hz sine 14.9 dB above the raw spectrum stays 14.7 dB above `pFractal` (see `tests/testEstimateIRASA.m`).
+
+## checkSpectralKnee
+
+`checkTemplateKnee.m`: in break-free noise (`noiseXu`, `Phi` = 1, alpha 2 to 5, fs 133 Hz) stripping a 1 Hz template made the verdict "strong" in every one of 1600 series, against 0 to 12% without it.

@@ -3,7 +3,8 @@ function T = checkIRASAOptions(outDir, nReps)
 %   Generators: exact integrated fGn (no break), noiseXu Phi 0.99 (break), noiseXu Phi 1;
 %   alpha 1.5:1:5.5 x fs {100, 240} x N 3000, band 1-20 Hz, nReps per cell (default 10).
 %   Every IRASA method is run twice on the same series: Resampling="irasa" (the v2.0.0 default) and Resampling="legacy" (v1.x, what the
-%   estimateIRASA help RANGE figures were measured with). The legacy rows let this run reproduce the help figures and pair them with the new ones.
+%   accuracy figures in the estimateIRASA help were measured with before v2.0.0). The legacy rows let this run reproduce those figures and pair
+%   them with the new ones, which are in validation/measuredLimits.md.
 %   Writes <outDir>/checkIRASAOptions.csv (one row per series x method x resampling) and _summary.csv. Stops rather than overwrites.
 %   Usage: T = checkIRASAOptions(fullfile(repoRoot, 'validation', 'irasaOptions', 'runs', 'irasa'), 10)
 arguments

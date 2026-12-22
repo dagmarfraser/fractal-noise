@@ -1,6 +1,6 @@
 # Evidence for the measured range of shapeNoise, MinLength 120 (2026-11-21)
 
-Every number in the RANGE section of `toolbox/shapeNoise.m`, in `CHANGELOG.md` and in `README.md` comes from the tables written by
+Every number for exact references in the RANGE section of `toolbox/shapeNoise.m`, in the `shapeNoise` part of [measuredLimits.md](measuredLimits.md), in `CHANGELOG.md` and in `README.md` comes from the tables written by
 `validation/reportRangeEvidence.py`. An earlier set of the same runs, made with `MinLength = 32`, is `validation/rangeEvidence_v001.md` at tag v2.0.0;
 the numbers from it that matter here are given in brackets. Toolbox: commit 8aa06fe plus the uncommitted MinLength change recorded in a provenance file
 kept with the run outputs. Run outputs stay on the machine that made them, except the two `cells.csv` files of the grids; md5s are listed here.

@@ -1,7 +1,7 @@
 # reportIRASAOptions.py  estimateIRASA bias under the fixed default (Resampling="irasa") against legacy, from checkIRASAOptions.
 # Run:  python3 -I reportIRASAOptions.py   (from any folder). Reads runs/irasa/checkIRASAOptions.csv; writes runs/irasa/report.txt and prints it.
-# Bias = median(alphaHat) - alpha per cell (10 series), as in the estimateIRASA help RANGE. A failure is a thrown error (alphaHat NaN).
-# The help RANGE figures (legacy, measured before v2.0.0) are listed beside the legacy rows here so the rerun can be checked against them.
+# Bias = median(alphaHat) - alpha per cell (10 series), as in validation/measuredLimits.md. A failure is a thrown error (alphaHat NaN).
+# The figures of the pre-2.0 help (legacy) are listed beside the legacy rows here so the rerun can be checked against them.
 import os
 import sys
 

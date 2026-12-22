@@ -139,7 +139,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
             X = cell2mat(arrayfun(@(~) noiseXu(3000, 4.5, 1, 240, Phi=1), 1:10, 'UniformOutput', false));
             aDef = arrayfun(@(j) estimateIRASA(X(:, j), 240, 1, 20, Resampling="legacy"), 1:10);
             aPw  = arrayfun(@(j) estimateIRASA(X(:, j), 240, 1, 20, Prewhiten=2, Resampling="legacy"), 1:10);
-            testCase.verifyGreaterThan(median(aDef), 5.5, "Default overshoot on break-free noise has changed; update the RANGE help text.");
+            testCase.verifyGreaterThan(median(aDef), 5.5, "Default overshoot on break-free noise has changed; update RANGE in the help and validation/measuredLimits.md.");
             testCase.verifyLessThan(abs(median(aPw) - 4.5), 0.25);
         end
 

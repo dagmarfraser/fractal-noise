@@ -29,18 +29,18 @@ alphaXuPM  = nan(numel(targetAlphas), nReps);
 alphaFftW  = nan(numel(targetAlphas), nReps);
 alphaXuW   = nan(numel(targetAlphas), nReps);
 alphaRefW  = nan(numel(targetAlphas), nReps);
-Lfrac      = nan(numel(targetAlphas), nReps);  nNoAccept = 0;
-nWhittleFail = 0;  lastWhittleMsg = "";   % estimateWhittleAlpha errors loudly; failures are counted and reported below
+Lfrac      = nan(numel(targetAlphas), nReps);
+nNoAccept  = 0;
 
 for ai = 1:numel(targetAlphas)
     alphaTarget = targetAlphas(ai);
     for r = 1:nReps
         rng(1000 * ai + r);
         reference = noiseXu(N, alphaTarget, 1.0, fs);
-        try, alphaRefW(ai, r) = estimateWhittleAlpha(reference, fs, fLow, fHigh); catch err, nWhittleFail = nWhittleFail + 1; lastWhittleMsg = string(err.message); end
+        alphaRefW(ai, r) = whittleOrNaN(reference, fs, fLow, fHigh);
 
         fftnoiseSurrogate = fftnoise(fft(reference), 1);
-        [shapedXuSurrogate, info] = shapeNoise(reference, fs, [], AlphaBand=[fLow fHigh]);   % end-matched (variable name kept from 1.x)
+        [endMatchedSurrogate, info] = shapeNoise(reference, fs, [], AlphaBand=[fLow fHigh]);
         Lfrac(ai, r) = info.Lfrac;
 
         [aHB, ~, ~, ~, ftInfo, pmInfo] = estimateIRASA(fftnoiseSurrogate, fs, fLow, fHigh, ...
@@ -48,15 +48,18 @@ for ai = 1:numel(targetAlphas)
         alphaFftHB(ai, r) = aHB;
         alphaFftFT(ai, r) = ftInfo.alphaFT;
         alphaFftPM(ai, r) = pmInfo.alphaPM;
-        try, alphaFftW(ai, r) = estimateWhittleAlpha(fftnoiseSurrogate, fs, fLow, fHigh); catch err, nWhittleFail = nWhittleFail + 1; lastWhittleMsg = string(err.message); end
+        alphaFftW(ai, r) = whittleOrNaN(fftnoiseSurrogate, fs, fLow, fHigh);
 
-        if ~info.accepted, nNoAccept = nNoAccept + 1;  continue, end
-        [aHB, ~, ~, ~, ftInfo, pmInfo] = estimateIRASA(shapedXuSurrogate, fs, fLow, fHigh, ...
+        if ~info.accepted
+            nNoAccept = nNoAccept + 1;
+            continue
+        end
+        [aHB, ~, ~, ~, ftInfo, pmInfo] = estimateIRASA(endMatchedSurrogate, fs, fLow, fHigh, ...
             CompareFieldTrip=true, ComparePMTM=true);
         alphaXuHB(ai, r) = aHB;
         alphaXuFT(ai, r) = ftInfo.alphaFT;
         alphaXuPM(ai, r) = pmInfo.alphaPM;
-        try, alphaXuW(ai, r) = estimateWhittleAlpha(shapedXuSurrogate, fs, fLow, fHigh); catch err, nWhittleFail = nWhittleFail + 1; lastWhittleMsg = string(err.message); end
+        alphaXuW(ai, r) = whittleOrNaN(endMatchedSurrogate, fs, fLow, fHigh);
     end
 end
 %[text] ## Result
@@ -72,9 +75,9 @@ end
 if nNoAccept > 0
     fprintf("End-matched: %d of %d references gave no accepted draw (NaN); left out of its columns.\n", nNoAccept, numel(Lfrac));
 end
+nWhittleFail = nnz(isnan([alphaRefW, alphaFftW, alphaXuW])) - nNoAccept;
 if nWhittleFail > 0
-    fprintf("estimateWhittleAlpha failed on %d of %d series; those are left out of the W means. Last message: %s\n", ...
-        nWhittleFail, 3 * numel(alphaFftW), lastWhittleMsg);
+    fprintf("estimateWhittleAlpha failed on %d series; those are left out of the W means.\n", nWhittleFail);
 end
 %[text] ## Visual comparison
 figure;
@@ -104,6 +107,15 @@ hold off;
 %[text] Wen, H., \& Liu, Z. (2016). Separating Fractal and Oscillatory Components in the Power Spectrum of Neurophysiological Signal. *Brain Topography*, 29(1), 13-26.
 %[text] Grinsted, A. (2011). fftnoise: Generate noise with a given power spectrum. MATLAB Central File Exchange.
 %[text] Brookshire, G. (2022). Putative rhythms in attentional switching can be explained by aperiodic temporal structure. *Nature Human Behaviour*. https://doi.org/10.1038/s41562-022-01364-0
+function alpha = whittleOrNaN(x, fs, fLow, fHigh)
+%WHITTLEORNAN estimateWhittleAlpha, or NaN with a printed message when it cannot estimate x.
+try
+    alpha = estimateWhittleAlpha(x, fs, fLow, fHigh);
+catch failure
+    alpha = NaN;
+    fprintf("estimateWhittleAlpha: %s\n", failure.message);
+end
+end
 
 %[appendix]{"version":"1.0"}
 %---

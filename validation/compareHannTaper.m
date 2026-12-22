@@ -7,7 +7,7 @@ here = fileparts(mfilename("fullpath"));  tb = fullfile(here, "..", "toolbox");
 addpath(tb, fullfile(here, "exactReference"));
 d = tempname;  mkdir(d);  cleanup = onCleanup(@() rmdir(d, "s"));
 s = fileread(fullfile(tb, "estimateWhittleAlpha.m"));
-s2 = strrep(s, "w = 0.5 * (1 - cos(2*pi*(0:N-1)' / N));", "w = ones(N, 1);");
+s2 = strrep(s, "hann = 0.5 * (1 - cos(2 * pi * sample / N));", "hann = ones(N, 1);");
 assert(~strcmp(s, s2), "taper line not found");
 fid = fopen(fullfile(d, "estimateWhittleAlpha.m"), "w");  fwrite(fid, s2);  fclose(fid);
 rows = {};  n = 50;  fs = 240;  t = (0:2999)' / fs;

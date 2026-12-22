@@ -7,6 +7,10 @@
 
 No change to what any function computes.
 
+- The toolbox functions are rewritten to be easier to read: smaller local functions, descriptive names, one statement per line, and help that gives the
+  purpose, inputs, outputs, limits and one example. Function names, argument order and defaults are the same. 1,523 calls covering every function,
+  option and error gave the same outputs, warnings, error messages and next random number, bit for bit. The measurements that filled the help are now
+  in `validation/measuredLimits.md`.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
   `checkShapeNoiseLowAlpha` and `_v006` is `checkShapeNoiseHighAlpha`; `reportToleranceTable_v001` is `computeToleranceTable`. `checkNyquistKernel` now runs
