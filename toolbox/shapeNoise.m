@@ -2,7 +2,7 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %SHAPENOISE Surrogate noise with the amplitude spectrum of a measured residual.
 %
 %   [n, info] = shapeNoise(resid, fs, [])      % target alpha = the segment's own (recommended)
-%   [n, info] = shapeNoise(resid, fs, alpha)   % explicit target, scalar or 1-by-C
+%   [n, info] = shapeNoise(resid, fs, alpha)   % accept draws near this slope instead (see alpha)
 %   [n, info] = shapeNoise(___, AlphaBand=[1 20], AlphaTol=0.3, MaxDraw=20, MinLength=120)
 %   [n, info] = shapeNoise(___, CheckUncovered=false)       % allow exact zeros at the ends
 %   [n, info] = shapeNoise(___, SegmentRule="budget", SegmentBudget=0.01)
@@ -45,8 +45,11 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %           exactly zero would feed a step into the surrogate, and is an error.
 %   fs    - Sampling rate in cycles per unit of time: Hz for movement, 12 per year for monthly
 %           data. AlphaBand is in the same unit.
-%   alpha - Target exponent: [] (each channel's segment alpha), a scalar, or 1-by-C. Under
-%           "legacy" the carrier's alpha.
+%   alpha - Target exponent: [] (each channel's segment alpha), a scalar, or 1-by-C. A target you
+%           give cannot change the slope of the surrogate: the amplitudes come from the segment, so
+%           the target only decides which draws are accepted. One far from the segment's own slope
+%           rejects all MaxDraw draws, and that channel comes back NaN with a warning. Under
+%           "legacy" alpha is the exponent of the carrier.
 %   Method         - "endMatched" (default) or "legacy".
 %   AlphaBand      - [fLow fHigh] for estimateWhittleAlpha, 0 < fLow < fHigh < fs/2, or
 %                    "kinematic" = [1, min(20, fs/2 - 1)] Hz, chosen for hand movement
@@ -68,10 +71,16 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %                             second-difference energy;
 %                    "tol"    wrap step and mean wrapped second difference <= FairShareTol times
 %                             the mean terms (the v2.0.0 drafts; stricter at long L).
+%                    "detect" is preferred because it treats a join like any other step at every
+%                    length. "tol" at 1 refuses about a third of ordinary steps, so segments come
+%                    out shorter than they need to be. "budget" changes with length: at 1% it allows
+%                    a step of 1.1 RMS steps at 120 samples and 5.5 at 3000, against 2.6 and 3.6 for
+%                    "detect" (independent Gaussian steps; validation/compareSegmentRules.m).
 %   SegmentBudget  - Energy share for "budget", in (0, 1). Required there; no default.
 %   FairShareTol   - Tolerance for "tol" (1).
-%   CheckUncovered - true (default): 3 or more exact zeros at either end are an error. false:
-%                    skip the check, for data with legitimate zeros (counts, rainfall).
+%   CheckUncovered - true (default): 3 or more exact zeros at either end of a channel are an error.
+%                    Zeros in the middle are not looked for. false: skip the check, for data with
+%                    legitimate zeros (counts, rainfall).
 %   PeakCheck      - true (default): warn when a narrow peak in the band would bias the exponent
 %                    of a segment (a harmonic left after the template: raise K). Runs once per
 %                    channel. false only silences the warning.
@@ -102,11 +111,11 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %     alpha 2.95 to 4      25-51% fail
 %     alpha 4.25 to 4.75   69-92% fail
 %     alpha 4.95 to 6.75   96-100% fail
-%   A failure is an error or a channel with no accepted draw, never a wrong surrogate. Steeper
-%   series work when they have a low-frequency break or leak, as movement recordings do: two
-%   public tablet datasets, each axis alone with AlphaBand [1 20], gave a surrogate for 188 of 188
-%   axes and 692 of 718 (medians of 300 repeats; ranges 187-188 and 685-697;
-%   validation/tabletSmoothing/checkRealAcceptance).
+%   A failure is an error, or a channel returned as NaN with a warning; it never comes back as
+%   noise. Steeper series work when they have a low-frequency break or leak, as movement
+%   recordings do: two public tablet datasets, each axis alone with AlphaBand [1 20], gave a
+%   surrogate for 188 of 188 axes and 692 of 718 (medians of 300 repeats; ranges 187-188 and
+%   685-697; validation/tabletSmoothing/checkRealAcceptance).
 %   These checks cover fs 120-300 Hz, N 1000 and 3000 and the band 1-20 Hz. For longer records,
 %   other bands or other units, compare the surrogate with your data before relying on it.
 %
@@ -117,6 +126,11 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %     if you use the noise for jerk.
 %   - Only the amplitude spectrum is kept: non-Gaussian structure is not reproduced.
 %   - Channels get independent phases, so coherence between channels is not kept.
+%   - Only the two ends of each channel are checked for runs of exact zeros. A stretch in the middle
+%     that the template did not cover is not detected.
+%   - Failures are not random. On break-free noise steeper series fail more often (see RANGE), so
+%     dropping failed recordings can leave a shallower sample. Report the failures per group when
+%     you compare groups.
 %   - The segment search costs up to O(N^2) when only short segments match (steep, long records).
 %   - Across many calls, summariseShapeNoiseBatch shows departures from a clean power law.
 %
@@ -126,9 +140,11 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %
 % ERRORS: shapeNoise:nonFinite, zeroTail, constant, short (record shorter than MinLength),
 %   noSegment, segmentAlpha, alphaBand, alphaSize, alphaNotFinite, segmentBudget,
-%   phaseSourceLegacyOnly.
+%   phaseSourceLegacyOnly. Only under Method="legacy": legacyVector, legacyAlpha, InvalidCarrier,
+%   PinknoiseUnavailable, DspUnavailable, UnknownPhaseSource.
 % WARNINGS: shapeNoise:defaultAlphaBand, noAcceptedDraw, estimateFailed, legacyConstruction, and
-%   estimateWhittleAlpha:peakInBand.
+%   estimateWhittleAlpha:peakInBand. Only under Method="legacy": PinknoiseAlphaMismatch and
+%   DspAlphaClamped.
 %
 % EXAMPLE:
 %   resid = noiseXu(3000, 2, 1, 100);

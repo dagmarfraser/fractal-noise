@@ -26,6 +26,16 @@ The help of each function states its limits in a line or two. The measurements b
 
 **MinLength 120** (`rangeEvidence.md`). The DFA inside `estimateWhittleAlpha` needs 100 samples after differencing. On the exact-reference grids, 120 removed every `segmentAlpha` failure caused by a segment that was too short; those series now end in `noSegment`, and failure rates rose by at most 2.6 percentage points over `MinLength` 32.
 
+**The segment rules** (`compareSegmentRules.m`; theory, for independent Gaussian steps). The largest wrap-around step each rule allows, in RMS steps of the segment:
+
+| Samples | `"detect"` | `"budget"`, 1% | `"tol"`, 1 |
+|---|---|---|---|
+| 120 | 2.64 | 1.09 | 1 |
+| 1000 | 3.29 | 3.16 | 1 |
+| 3000 | 3.59 | 5.48 | 1 |
+
+`"tol"` passes 68.3% of ordinary steps at every length.
+
 **The kinematic band** (`bandChoice.md`). On exact references at fs 120 and 133 Hz, 1-20 Hz had less bias and scatter than 1-10 Hz. At fs 100 its bias reaches about 0.1.
 
 **The 1.x construction** (`checkShapeNoiseLegacyVsEndMatched.m`, `checkShapeNoiseMechanism.m`). 1-27% of its surrogates were more than 0.5 too shallow at alpha 3 to 6.
