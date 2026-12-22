@@ -18,6 +18,20 @@ classdef testEstimateWhittleAlpha < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testWarnsWhenPeakCheckIsIncomplete(testCase)
+            % 1 Hz between frequencies: the band [1 f] holds f of them. Bins need 8 neighbours, so 10 bins test none, 12 only some, 13 all.
+            rng(3);
+            x = randn(200, 1);
+            incomplete = "estimateWhittleAlpha:peakCheckIncomplete";
+            [~, ~, info] = testCase.verifyWarning(@() estimateWhittleAlpha(x, 200, 1, 10), incomplete);
+            testCase.verifyEqual(info.nBins, 10);
+            testCase.verifyTrue(isnan(info.peakRatio));
+            [~, ~, info] = testCase.verifyWarning(@() estimateWhittleAlpha(x, 200, 1, 12), incomplete);
+            testCase.verifyTrue(isfinite(info.peakRatio));
+            testCase.verifyWarningFree(@() estimateWhittleAlpha(x, 200, 1, 13));
+            testCase.verifyWarningFree(@() estimateWhittleAlpha(x, 200, 1, 10, PeakCheck=false));
+        end
+
         function testShortestSeriesIs120Samples(testCase)
             % Below 120 samples the DFA has only one or two box sizes, so its slope means nothing.
             rng(1);

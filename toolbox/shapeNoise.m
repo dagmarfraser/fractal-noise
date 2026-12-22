@@ -143,7 +143,8 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   phaseSourceLegacyOnly. Only under Method="legacy": legacyVector, legacyAlpha, InvalidCarrier,
 %   PinknoiseUnavailable, DspUnavailable, UnknownPhaseSource.
 % WARNINGS: shapeNoise:defaultAlphaBand, noAcceptedDraw, estimateFailed, legacyConstruction, and
-%   estimateWhittleAlpha:peakInBand. Only under Method="legacy": PinknoiseAlphaMismatch and
+%   estimateWhittleAlpha:peakInBand and peakCheckIncomplete (a segment has too few frequencies in
+%   the band for the whole peak check). Only under Method="legacy": PinknoiseAlphaMismatch and
 %   DspAlphaClamped. peakCheckNotRun: you gave alpha, and the exponent of a segment could not be
 %   estimated, so it was not checked for peaks either (info.peakInBand is false).
 %

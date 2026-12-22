@@ -47,6 +47,8 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 %   (estimateWhittleAlpha:peakInBand); the estimate is still returned. Then use estimateIRASA
 %   with Prewhiten=k, or raise the K of harmonicTemplate if the peak is a harmonic of the
 %   movement. Small peaks on shallow noise and broad bumps are not caught: plot the spectrum.
+%   The check needs at least 13 frequencies in the band. With 11 or 12 it tests only the outer ones
+%   and with 10 none, and it says so (estimateWhittleAlpha:peakCheckIncomplete).
 %
 % NOISE FLOOR: a flat device noise floor, or rounding of the data, that reaches into the band makes
 %   the exponent read too shallow. Nothing warns about it: plot the spectrum and keep fHigh below it.
@@ -141,8 +143,13 @@ highest = options.AlphaBounds(2);
 
 %% Peak check: a warning only, the estimate is unchanged
 flattened = lambda.^alphaEst .* bandPower;
-[info.peakRatio, info.peakThreshold, info.peakHz] = findNarrowPeak(flattened, ...
+[info.peakRatio, info.peakThreshold, info.peakHz, nTested] = findNarrowPeak(flattened, ...
     frequency(inBand), options.PeakFalseAlarm);
+if options.PeakCheck && nTested < info.nBins
+    warning("estimateWhittleAlpha:peakCheckIncomplete", ...
+        "Only %d of the %d frequencies in [%g %g] Hz have enough neighbours to be checked for " + ...
+        "a narrow peak. Use a longer record or a wider band.", nTested, info.nBins, fLow, fHigh);
+end
 if options.PeakCheck && info.peakRatio > info.peakThreshold
     warning("estimateWhittleAlpha:peakInBand", ...
         "Narrow peak in the band at %.3g Hz: %.1f times its neighbours (threshold %.1f, " + ...
@@ -171,14 +178,15 @@ power = abs(fft(tapered)).^2 / sum(hann.^2);
 frequency = sample * fs / N;
 end
 
-function [ratio, threshold, peakHz] = findNarrowPeak(power, frequency, falseAlarm)
+function [ratio, threshold, peakHz, nTested] = findNarrowPeak(power, frequency, falseAlarm)
 %FINDNARROWPEAK The bin that stands out most from its neighbours, in a flattened spectrum.
 %   Each bin is divided by the mean of up to 12 bins either side, leaving out its 2 nearest on
 %   each side because a Hann taper spreads a sine over 3 bins. Without a peak the bins are
 %   exponential, so the ratio follows F(2, 2n), with P(ratio > r) = (1 + r/n)^(-n). Here n is the
 %   number of neighbours times 18/35, because the taper correlates them (Velasco 1999, p. 101).
-%   The threshold sets the chance of any false alarm in the band to falseAlarm. All outputs are
-%   NaN when no bin has at least 8 neighbours.
+%   The threshold sets the chance of any false alarm in the band to falseAlarm. A bin needs at
+%   least 8 neighbours to be tested; nTested counts those bins. The other outputs are NaN when it
+%   is 0.
 reach = 12;
 gap = 2;
 fewestNeighbours = 8;
@@ -197,14 +205,15 @@ for j = 1:nBins
 end
 
 isTested = ~isnan(ratios);
-if ~any(isTested)
+nTested = nnz(isTested);
+if nTested == 0
     ratio = NaN;
     threshold = NaN;
     peakHz = NaN;
     return
 end
 nEffective = nNeighbours * 18 / 35;
-falseAlarmPerBin = falseAlarm / nnz(isTested);
+falseAlarmPerBin = falseAlarm / nTested;
 thresholds = nEffective .* (falseAlarmPerBin .^ (-1 ./ nEffective) - 1);
 [~, peak] = max(ratios ./ thresholds);
 ratio = ratios(peak);
