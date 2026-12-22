@@ -8,7 +8,7 @@
 #   *_estk    : k chosen from the data: pre-estimate alpha with DFA-3 (valid to alpha ~7), k = floor((alpha~ + 1)/2),
 #               clamped to 0..3. Chosen k is in k_used. (A Whittle-H "closest to 0.5" rule was tried and rejected:
 #               longmemo bounds H to [0.1, 0.99] and once-differenced k=2 series with small H return interior H ~0.89,
-#               so it over/under-picked k at alpha 2.75/3.25; see kselectDiag.R.)
+#               so it over/under-picked k at alpha 2.75/3.25.)
 a <- commandArgs(TRUE); man <- read.csv(a[1], stringsAsFactors = FALSE); fs <- as.numeric(a[4]); blab <- a[5]
 cores <- as.integer(a[6]); subset <- a[7]
 if (!subset %in% c("all", "spectral", "dfa45")) stop("subset must be all|spectral|dfa45, got ", subset)
