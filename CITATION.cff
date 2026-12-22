@@ -11,8 +11,8 @@ authors:
 repository-code: "https://github.com/dagmarfraser/fractal-noise"
 url: "https://www.mathworks.com/matlabcentral/fileexchange/184251"
 license: MIT
-version: 2.0.0
-date-released: 2026-11-22
+version: 2.1.0
+date-released: 2026-12-22
 doi: 10.5281/zenodo.24447648
 identifiers:
   - type: doi

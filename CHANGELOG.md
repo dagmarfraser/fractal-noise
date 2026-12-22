@@ -3,7 +3,7 @@
 `fractalnoise` follows semantic versioning. Scripts in `validation/` carry their own number (`_v001`, `_v002`, ...): a changed script gets a new
 file, so that a result can always be traced to the script that made it.
 
-## Unreleased
+## v2.1.0 -- 2026-12-22
 
 No change to what any function computes.
 
