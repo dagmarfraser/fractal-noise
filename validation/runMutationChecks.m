@@ -85,6 +85,7 @@ M = [
  mk("T1", "harmonicTemplate", HT, "drop the Hann weights", "hann = 0.5 * (1 - cos(2 * pi * sampleInWindow / (windowLength - 1)));", "hann = ones(windowLength, 1);")
  mk("T2", "harmonicTemplate", HT, "remove one harmonic from the design", "for h = 1:K" + newline, "for h = 1:max(K - 1, 0)" + newline)
  mk("T9", "harmonicTemplate", HT, "samples without a residual returned as 0", "last = min(last, find(covered, 1, ""last""));", "last = min(last, nSamples);")
+ mk("T10", "harmonicTemplate", HT, "shrunken window not reported", "if windowLength < requestedLength", "if false")
  mk("T3", "harmonicTemplate", HT, "no end-anchored final window", "if options.EndAnchored && lastCovered < nSamples", "if false && lastCovered < nSamples")
  mk("T4", "harmonicTemplate", HT, "crop an eighth of a window, not a quarter", "quarterWindow = max(round(windowLength / 4), 1);", "quarterWindow = max(round(windowLength / 8), 1);")
  mk("T5", "harmonicTemplate", HT, "no tooShort error", "if windowLength > nSamples || windowLength < 2 * nCoefficients", "if false")

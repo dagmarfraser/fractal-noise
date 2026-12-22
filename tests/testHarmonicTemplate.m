@@ -98,6 +98,14 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
             testCase.verifyLessThan(abs(info.f0 - 0.7) / 0.7, 0.03);
         end
 
+        function testShortRecordWarnsThatTheWindowShrank(testCase)
+            rng(11);
+            x = randn(300, 1);                       % 3 cycles of 1 Hz, less than the window of 4
+            [~, ~, info] = testCase.verifyWarning(@() harmonicTemplate(x, 100, 1, 1), "harmonicTemplate:shortWindow");
+            testCase.verifyEqual(info.WindowSamples, 300);
+            testCase.verifyWarningFree(@() harmonicTemplate(x, 100, 1, 1, Window=3));
+        end
+
         function testErrorPaths(testCase)
             x = randn(500, 1);
             testCase.verifyError(@() harmonicTemplate(x, 100, [], 1), "harmonicTemplate:f0Band");

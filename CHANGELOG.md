@@ -20,6 +20,7 @@ Three results change: `sigmaEst` of `estimateIRASA`, its estimates from a series
   With `Crop=false` the output is now shorter than the input (the first and last sample are left out), and with `EndAnchored=false` it stops at the
   last whole window. `info.index` says which samples you have. Results with the default settings are the same, except on short, slowly sampled
   records whose last sample was such a zero.
+- New warning `harmonicTemplate:shortWindow`, when the record is shorter than `Window` cycles of `f0` and the window shrinks to fit.
 - New warning `estimateIRASA:FieldTripFailed`, when FieldTrip is found but its analysis fails. Only `ftInfo.message` said so before.
 - `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
 - New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and

@@ -26,7 +26,8 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %                 with the larger peak. Keep the band narrow around the expected frequency: on
 %                 steep noise the highest peak can sit at the low edge of the band, and the
 %                 estimate is then wrong without any error.
-%   Window      - Window length in cycles of f0 (default 4, at least 2).
+%   Window      - Window length in cycles of f0 (default 4, at least 2). A record shorter than
+%                 this gets one window of its own length, with a warning.
 %   EndAnchored - Add a final window that ends on the last sample (default true). With false, the
 %                 samples after the last whole window have no residual and are not returned.
 %   Trend       - Include a linear trend in each window (default true).
@@ -44,6 +45,7 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %
 % ERRORS: harmonicTemplate:nonFinite, f0Band (f0 is [] and F0Band is missing or invalid), f0,
 %   nyquist, and tooShort (no window fits; the function does not return zeros).
+% WARNING: harmonicTemplate:shortWindow (the record is shorter than Window cycles).
 %
 % EXAMPLE:
 %   t = (0:1/100:30)';
@@ -92,7 +94,8 @@ end
 
 %% Place the windows
 shortestWindow = round(2 / f0 * fs);                 % two cycles of f0, in samples
-windowLength = min(round(options.Window / f0 * fs), nSamples);
+requestedLength = round(options.Window / f0 * fs);
+windowLength = min(requestedLength, nSamples);
 windowLength = max(windowLength, shortestWindow);
 hop = round(windowLength / 2);
 nCoefficients = 2 * K + 2;                           % constant, trend, K cosines, K sines
@@ -101,6 +104,11 @@ if windowLength > nSamples || windowLength < 2 * nCoefficients
         "The record (%d samples) is shorter than one template window (%d samples = %g cycles " + ...
         "of f0 = %g, at least 2 cycles): no template can be fitted.", ...
         nSamples, windowLength, options.Window, f0);
+end
+if windowLength < requestedLength
+    warning("harmonicTemplate:shortWindow", ...
+        "The record holds only %.3g cycles of f0 = %g, so the template window is that long " + ...
+        "instead of %g cycles.", windowLength * f0 / fs, f0, options.Window);
 end
 windowStarts = 1:hop:(nSamples - windowLength + 1);
 lastCovered = windowStarts(end) + windowLength - 1;
