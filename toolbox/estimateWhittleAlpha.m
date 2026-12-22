@@ -51,7 +51,8 @@ function [alphaEst, kUsed, info] = estimateWhittleAlpha(x, fs, fLow, fHigh, opti
 %   and with 10 none, and it says so (estimateWhittleAlpha:peakCheckIncomplete).
 %
 % NOISE FLOOR: a flat device noise floor, or rounding of the data, that reaches into the band makes
-%   the exponent read too shallow. Nothing warns about it: plot the spectrum and keep fHigh below it.
+%   the exponent read too shallow. Nothing warns about it: plot the spectrum and keep fHigh
+%   below it.
 %
 % ERRORS: estimateWhittleAlpha:nonFinite, constant, band (invalid, or fewer than 10 frequencies
 %   in it), short (fewer than 120 samples), bound (the fit stopped on AlphaBounds).

@@ -16,6 +16,20 @@ The help of each function states its limits in a line or two. The measurements b
 
 **Peaks** (`checkWhittlePeak.m`, `calibratePeakCheck.m`). With a 10 Hz sine added to exact references (amplitude a fraction of the SD of the series, band 1-20 Hz), the median moved from 2.52 to 1.01 at 10% for alpha 2.5, and from 4.52 to -0.64 at 1% for alpha 4.5. `estimateIRASA` with `Prewhiten` = k stayed within 0.18 of the peak-free value. The peak check gave no warning in 16,800 peak-free series (exact references, `noiseXu` with and without its break, white noise). It catches the peaks that bias steep series (alpha 4.5 and 6.5: every 10 and 18 Hz sine from 0.3% of the SD, and from 0.1% at fs 240). On shallow series, and at low frequencies, it catches only larger peaks, and some missed peaks still bias the estimate by up to 0.85 (alpha 2.5, 18 Hz, 1%; fs 133, N 1000). It cannot see a broad bump.
 
+**At least 120 samples** (`checkShortSeries.m`). Exact references, alpha -0.5 to 5.5, fs 120 Hz, 1-20 Hz, 1500 series per cell over three master seeds. "Right k" is the percentage of series, averaged over alpha, in which the DFA chose floor((alpha + 1)/2). The errors are the largest root mean square error over alpha and master seed.
+
+| Samples | Right k (%) | Error, k from the DFA | Error, right k given |
+|---|---|---|---|
+| 100-109 | 33 | 1.00-1.03 | 0.50-0.57 |
+| 110-119 | 42-44 | 0.77-0.84 | 0.50-0.51 |
+| 120 | 58 | 0.54 | 0.49 |
+| 150 | 76 | 0.51 | 0.53 |
+| 200 | 86 | 0.40 | 0.42 |
+| 300 | 94 | 0.36 | 0.36 |
+| 500 | 98 | 0.31 | 0.31 |
+
+Below 110 samples k was 0 whatever the exponent. From 120 a wrong k costs little (at most 0.09 at 120 and 0.01 from 130), and the short band sets the error.
+
 ## shapeNoise
 
 **Range.** `rangeEvidence.md` has the tables. Alpha there is the exponent of the generator, because failure follows it and not the slope in the band. Real recordings: `tabletSmoothing/checkRealAcceptance.m`.
