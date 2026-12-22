@@ -49,9 +49,9 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   or "shapeNoise:segmentAlpha" if the segment's exponent still cannot be estimated. Nothing is
 %   shortened further or substituted. Odd-integer alpha has no exact reference, so it has no known-truth check.
 %   Steeper series work when they have a low-frequency break or leak. noiseXu with Phi 0.99 is accepted in at least 98% of series up to an
-%   in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7. Real movement residuals after stripping K = 1 harmonic:
-%   97.0% of 7948 axes accepted, 93.7% of those with a residual alpha above 5. Against MinLength 32 no axis moved between accepted and
-%   failed; 5 failures changed kind (3 now noSegment, 2 records of 101 samples now "shapeNoise:short").
+%   in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7. Two public tablet datasets, each axis alone after
+%   stripping K = 1 harmonic, AlphaBand [1 20]: 187 of 188 axes accepted (Cook et al., controls) and 690 of 718 (96.1%; Hickman et al.,
+%   placebo), 96.4% of the 611 with a residual alpha above 5 (validation/tabletSmoothing/checkRealAcceptance_v001).
 %   The exponent itself is limited by estimateWhittleAlpha: within 0.08 of the in-band slope for alpha -1.5 to 9.5, and an error when the
 %   estimate reaches AlphaBounds [-2 10] (45% of series at alpha -2, 33% at alpha 10).
 %   Random phases keep the amplitude spectrum only: non-Gaussian structure in the residual is not reproduced.
@@ -107,8 +107,9 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %                  by a too-short segment; those series now end in noSegment, and failure rates rose by at most 2.6 percentage
 %                  points (validation/rangeEvidence_v002.md). Lower it only if you check the exponent yourself.
 %   AlphaBand    - [fLow fHigh] for estimateWhittleAlpha, in the units of fs (0 < fLow < fHigh < fs/2), or "kinematic"
-%                  ([1, min(20, fs/2 - 1)] Hz, the band validated on hand-movement residuals at fs 240; below fs 160 Hz its upper edge
-%                  exceeds 25% of Nyquist, so choose a lower one). NOT GIVEN: the kinematic
+%                  ([1, min(20, fs/2 - 1)] Hz; on exact references at fs 120 and 133 it had less bias and scatter than 1-10 Hz,
+%                  validation/bandChoice_v001.md; at fs 100 its bias reaches about 0.1). A broad bump, a noise floor or a device
+%                  filter inside the band biases the exponent whatever the band: plot the spectrum. NOT GIVEN: the kinematic
 %                  band is used with the warning "shapeNoise:defaultAlphaBand", because it assumes Hz-scale movement
 %                  data; for any other data pass the band you mean. An invalid band is an error ("shapeNoise:alphaBand").
 %   CheckUncovered - true (default): exact-zero stretches of 3 or more samples at either end are an error
@@ -124,7 +125,7 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 % OUTPUTS:
 %   n    - L-by-C surrogate ("endMatched"), or numel(resid)-by-1 ("legacy").
 %   info - "endMatched": AlphaBand (the [fLow fHigh] actually used), SegmentRule, i0, i1 (1-by-C segment start and end
-%          in resid), L, Lfrac (L/N), cJump, cSlip, cSlipMax (squared wrap
+%          in resid; compare a surrogate with resid(i0:i1), the segment it was built from, not the whole record), L, Lfrac (L/N), cJump, cSlip, cSlipMax (squared wrap
 %          step, mean and larger wrapped second difference, over the
 %          segment's mean terms; 1-by-C), qJ, qS (the "detect" levels at L),
 %          alphaTarget, nDraw, accepted, dAlpha, nEstFail (draws whose alpha

@@ -138,7 +138,7 @@ The value H = 0.70 agrees with published analyses of the same series. [Long memo
 
 ### Choosing the band
 
-`estimateWhittleAlpha` assumes a power law near zero frequency, so keep the upper edge of the band below about 25% of the Nyquist frequency. The biases below were measured on synthetic series with a known exponent (50 per condition; exact references, ARFIMA and `noiseXu`).
+`estimateWhittleAlpha` assumes a power law near zero frequency, so its bias grows as the upper edge of the band approaches the Nyquist frequency. The biases below were measured on synthetic series with a known exponent (50 per condition; exact references, ARFIMA and `noiseXu`).
 
 | Sampling | Upper edge | Bias in alpha |
 |---|---|---|
@@ -150,7 +150,11 @@ The value H = 0.70 agrees with published analyses of the same series. [Long memo
 
 The scripts are `validation/checkWhittleBandEdge_v001.m` and `validation/checkNyquistKernel_v002.m`. The second also shows that a sine kernel, `|2 sin(lambda/2)|^-alpha`, does not remove the bias at 20 Hz.
 
-The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz, validated at fs 240. Below fs 160 Hz it reaches past 25% of Nyquist, so pass a lower `AlphaBand` there.
+The `"kinematic"` band is [1, min(20, fs/2 - 1)] Hz. At fs 120 and 133 Hz, the rates of the tablets above, it is still the better choice: on the exact references of the `shapeNoise` grids its largest bias was 0.04, against 0.06 for 1-10 Hz, and alpha scattered less (SD 0.16 against 0.27-0.29 for 1000 samples). See [`validation/bandChoice_v001.md`](validation/bandChoice_v001.md). At 100 Hz, where 20 Hz is 40% of Nyquist, the bias reaches about 0.1 (table above).
+
+A single exponent assumes one straight line over the band. A flat noise floor, a broad bump or a device filter inside the band makes it misleading, whatever the band, and the peak check finds only narrow peaks. Plot the spectrum before you trust the number.
+
+A surrogate has the noise of the segment it was built from, which can differ from the whole record. To compare the two, use `resid(info.i0:info.i1)`, not `resid`.
 
 ### What your recording device does
 

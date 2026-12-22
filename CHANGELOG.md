@@ -21,7 +21,24 @@ No change to what any function computes.
 - Tests: the eight comparisons with the original research code moved from `tests/` to `validation/researchCode`, with instructions and a link to that code
   (they were skipped for anyone without it). The variables `FRACTALNOISE_LEGACY_SRC` and `FRACTALNOISE_REQUIRE_LEGACY` are no longer used, and
   `validation/runSuiteWithLegacySource_v001.m` is removed. Two knee tests that borrowed the old noise generator now use `noiseXu`.
+- `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets_v002` gives
+  how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives_v001` checks that `shapeNoise` surrogates keep the velocity and acceleration
+  noise of the recordings. `loadTabletEllipses_v002` reads either group of either study; with its defaults it gives the records of `_v001`.
+- Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence_v001.md` and `_v002.md`)
+  pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance_v001`:
+  187 of 188 axes (Cook et al., controls) and 690 of 718 (Hickman et al., placebo). The entries for v2.0.0 below keep the old figure as history.
+- Band advice corrected (README "Choosing the band", `shapeNoise` help): it told users below fs 160 Hz to pick a lower band than 1-20 Hz. On exact
+  references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice_v001.md`, with the runner, comparison
+  script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
+  with the segment it was built from.
+- `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
+  `validation/checkTemplateKnee_v001`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
+- Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
+- New `validation/independentReferences`: compares the toolbox with generators and surrogate methods written by others (colorednoise, NeuroDSP and
+  nolitsa in Python; longmemo, fracdiff, arfima and nonlinearTseries in R), scored the same way in MATLAB and compared with files in `expected/`. Every
+  generator gives the exponent asked for to within 0.16 up to alpha 6.5; every whole-series phase surrogate, in any language, loses 1.4 to 4.5 of a
+  steep exponent, while `shapeNoise` keeps it whenever it returns a surrogate.
 
 ## v2.0.0 -- 2026-11-22
 

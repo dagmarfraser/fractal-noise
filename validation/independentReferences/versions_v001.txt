@@ -1,0 +1,12 @@
+26.1.0.3346908 (R2026a) Update 5
+python 3.14.5
+colorednoise 2.2.0
+neurodsp 2.3.0
+nolitsa 0.1
+numpy 2.5.1
+scipy 1.18.0
+R version 4.6.0 (2026-04-24) 
+longmemo 1.1.4 
+fracdiff 1.5.4 
+arfima 1.8.2 
+nonlinearTseries 0.3.2
