@@ -11,6 +11,12 @@ function [K, info] = harmonicContent(x, fs, f0, options)
 %   between-harmonic amplitudes. K is the last harmonic, counting up from 1, before the first
 %   one whose ratio is below Cut; it is never less than 1.
 %
+%   NOISE CAN PASS TOO: one harmonic passes by chance quite often. In noise without harmonics,
+%   harmonic 1 reached the default Cut of 2 in 17, 16, 12, 11 and 9% of series at alpha 0, 1, 2,
+%   3 and 4 (noiseXu; without its low-frequency break 5 and 0.4% at alpha 3 and 4; N 3000,
+%   fs 100, f0 1; validation/checkHarmonicFalseRate.m). So K = 1 with a ratio just above Cut is
+%   weak evidence. The value 2 is our own convention.
+%
 %   THIS IS A DIAGNOSTIC: it does not decide K for you. Look at info.ratio to see where the
 %   harmonics stop standing out, choose K for harmonicTemplate or shapeNoiseWrapper (README,
 %   "Choosing K for your data"), and repeat with several K if a result moves with K.

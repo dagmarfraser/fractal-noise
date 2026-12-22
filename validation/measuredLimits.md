@@ -44,6 +44,17 @@ The help of each function states its limits in a line or two. The measurements b
 
 **The start of a series** (`computeNoiseXuSettling.m`; theory). With `Phi` 0.99 the expected SD reaches 90% of its final value at sample 83, 217 and 279 for alpha 2, 4 and 5.
 
+## harmonicContent
+
+`checkHarmonicFalseRate.m`: how often noise without harmonics reaches the default `Cut` of 2 at harmonic 1. 3000 series per cell over three master seeds, N 3000, fs 100 Hz, f0 1 Hz, percentage of series:
+
+| alpha | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| `noiseXu`, default `Phi` 0.99 (break at 0.16 Hz) | 17.3 | 15.6 | 12.0 | 10.5 | 8.5 |
+| `noiseXu`, `Phi` 1 (no break) | 17.3 | 15.5 | 11.8 | 5.0 | 0.4 |
+
+The `Cut` of 2 is our own convention, not a published threshold.
+
 ## summariseShapeNoiseBatch
 
 The 99% standard comes from exact references (alpha 0.5 to 4.5, fs 133 and 240 Hz, N 1000 and 3000), where at least 99% of channels that pass the segment rule are accepted within `MaxDraw` = 20.

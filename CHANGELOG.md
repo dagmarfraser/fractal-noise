@@ -46,6 +46,8 @@ Three results change: `sigmaEst` of `estimateIRASA`, its estimates from a series
   model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8) well below fs/2. Donoghue et al. (2020, eq. 3) use a related form that
   agrees with it only at a slope of 2. On 100 `noiseXu` series per slope, all with a real knee, the two forms gave the same verdict in every series at
   slopes 2 to 5 and in 81% at slope 1.
+- The `harmonicContent` help says how often noise without harmonics passes at harmonic 1 with the default `Cut` of 2: 17, 16, 12, 11 and 9% of series
+  at alpha 0 to 4 (new `validation/checkHarmonicFalseRate.m`).
 - The `noiseXu` help says that a series starts from rest, what `amplitude` measures on steep noise, and where in Xu (2019) the default `Phi` comes from.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
