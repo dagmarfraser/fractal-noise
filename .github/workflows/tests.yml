@@ -15,6 +15,7 @@ jobs:
         with:
           release: R2025b
           products: Signal_Processing_Toolbox
+          cache: true
       - uses: matlab-actions/run-tests@v2
         with:
           source-folder: toolbox

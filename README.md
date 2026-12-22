@@ -238,7 +238,7 @@ A test that needs a product you do not have, such as FieldTrip, is reported as f
 
 ## Validation
 
-`validation/` holds the scripts behind the accuracy statements above. They include exact reference series (k-fold integrated Davies-Harte fGn, alpha up to 7, analytic spectra) and an estimator calibration in MATLAB, Python and R. Large run outputs are not in git. [`validation/tabletSmoothing`](validation/tabletSmoothing/README.md) applies the toolbox to real recordings: it looks for a smoothing filter in two published tablet datasets, with simulated recordings and a temperature series as checks.
+`validation/` holds the scripts behind the accuracy statements above. They include exact reference series (k-fold integrated Davies-Harte fGn, alpha up to 7, analytic spectra) and an estimator calibration in MATLAB, Python and R. Large run outputs are not in git. [`validation/tabletSmoothing`](validation/tabletSmoothing/README.md) applies the toolbox to real recordings: it looks for a smoothing filter in two published tablet datasets, with simulated recordings and a temperature series as checks. [`validation/independentReferences`](validation/independentReferences/README.md) compares the generators and surrogates with packages written by others in Python and R; [a walk-through for MATLAB users](validation/independentReferences/walkthrough.md) explains each call and its settings, and corrections from those packages' users and authors are welcome.
 
 ## Citation
 

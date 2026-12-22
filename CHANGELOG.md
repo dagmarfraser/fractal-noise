@@ -39,6 +39,9 @@ No change to what any function computes.
   nolitsa in Python; longmemo, fracdiff, arfima and nonlinearTseries in R), scored the same way in MATLAB and compared with files in `expected/`. Every
   generator gives the exponent asked for to within 0.16 up to alpha 6.5; every whole-series phase surrogate, in any language, loses 1.4 to 4.5 of a
   steep exponent, while `shapeNoise` keeps it whenever it returns a surrogate.
+- New `validation/independentReferences/walkthrough.md`: each Python and R call explained for MATLAB users, with its settings, the nearest MATLAB
+  function, what to check, and the choices that are not the packages' defaults. Linked from the main README; corrections invited.
+- Tests on GitHub now cache the MATLAB install between runs (`cache: true` in the setup step).
 
 ## v2.0.0 -- 2026-11-22
 
