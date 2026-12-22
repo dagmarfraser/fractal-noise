@@ -59,7 +59,8 @@ function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA( .
 %
 % ERRORS: estimateIRASA:irasaBand (fHigh too high for Hset), prewhitenFieldTrip, short.
 % WARNINGS: estimateIRASA:legacyResampling, NoFieldTrip, FieldTripIncomplete (FieldTrip was asked
-%   for but not found; ftInfo.available is then false).
+%   for but not found; ftInfo.available is then false), FieldTripFailed (it was found but its
+%   analysis failed; ftInfo.alphaFT is then NaN).
 %
 % EXAMPLE:
 %   x = noiseXu(3000, 2, 1, 240) + sin(2*pi*10*(1:3000)'/240);
@@ -312,6 +313,7 @@ try
     end
 catch failure
     ftInfo.message = "FieldTrip call failed: " + string(failure.message);
+    warning("estimateIRASA:FieldTripFailed", "%s Returning ftInfo.alphaFT = NaN.", ftInfo.message);
 end
 ftInfo.gapHBFT = absoluteGap(alphaEst, ftInfo.alphaFT);
 end

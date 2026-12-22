@@ -19,6 +19,21 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testFieldTripFailureWarns(testCase)
+            % A stand-in FieldTrip whose analysis always fails, in a temporary folder ahead of any real one.
+            standIn = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            writelines("function ft_defaults(), end", fullfile(standIn, "ft_defaults.m"));
+            writelines(["function result = ft_freqanalysis(varargin)", "error(""standIn:fail"", ""made to fail"");", "end"], ...
+                fullfile(standIn, "ft_freqanalysis.m"));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(standIn));
+            rng(1);
+            x = noiseXu(2000, 1.5, 1, 120);
+            [~, ~, ~, ~, ftInfo] = testCase.verifyWarning( ...
+                @() estimateIRASA(x, 120, 1, 30, CompareFieldTrip=true), "estimateIRASA:FieldTripFailed");
+            testCase.verifyTrue(isnan(ftInfo.alphaFT));
+            testCase.verifySubstring(ftInfo.message, "made to fail");
+        end
+
         function testTwoOutputArity(testCase)
             rng(1);
             x = noiseXu(2000, 2.0, 3.0, 100);
