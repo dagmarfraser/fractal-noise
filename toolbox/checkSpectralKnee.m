@@ -24,8 +24,9 @@ function result = checkSpectralKnee(resid, fs, options)
 %   The verdict follows deltaAIC = AIC(knee) - AIC(power law): below -10 "strong" support for the
 %   knee, below -2 "marginal", otherwise "none". These cut-offs are our convention. We first
 %   used them on the median over the trials of a dataset; here they are applied to one record.
-%   The knee model is a variant of eq. 3 of Donoghue et al. (2020), b - log10(k + f^alpha). The
-%   two agree only when alpha is 2.
+%   The knee model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the
+%   noise noiseXu makes) at frequencies well below fs/2. Donoghue et al. (2020, eq. 3) use a
+%   related form, log10(k + f^alpha), which agrees with this one only at a slope of 2.
 %
 % INPUTS:
 %   resid - Residual time series, real vector, at least 80 samples. Its mean is removed.
@@ -70,6 +71,8 @@ function result = checkSpectralKnee(resid, fs, options)
 %     of aperiodic neural activity. Nature Human Behaviour, 10(8), 1431-1440.
 %   Schmidt, F., Weisz, N., & Hartmann, T. (2025). PyRASA. Journal of Open Source Software,
 %     10(109), 7852.
+%   Xu, C. (2019). An easy algorithm to generate colored noise sequences. The Astronomical
+%     Journal, 157(3), 127.
 %
 % See also: estimateIRASA
 %

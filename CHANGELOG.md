@@ -42,8 +42,10 @@ Three results change: `sigmaEst` of `estimateIRASA`, its estimates from a series
   seeds, and `runIndependentReferences` runs once per seed. The results quoted here and in the READMEs are medians and ranges.
 - `Method="legacy"` of `shapeNoise` stays in this release. It may be removed in v3.0.0.
 - The `checkSpectralKnee` help now opens with when not to trust the verdict, and corrects the credit: Preston et al. (2026) warn that IRASA
-  assumes no knee but contain no knee test, the knee model is a variant of Donoghue et al. (2020), PyRASA is the closest published method, and the AIC
-  cut-offs are ours.
+  assumes no knee but contain no knee test, PyRASA is the closest published method, and the AIC cut-offs are ours. The knee
+  model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8) well below fs/2. Donoghue et al. (2020, eq. 3) use a related form that
+  agrees with it only at a slope of 2. On 100 `noiseXu` series per slope, all with a real knee, the two forms gave the same verdict in every series at
+  slopes 2 to 5 and in 81% at slope 1.
 - The `noiseXu` help says that a series starts from rest, what `amplitude` measures on steep noise, and where in Xu (2019) the default `Phi` comes from.
 - File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
   (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
