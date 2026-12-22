@@ -29,6 +29,8 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
   steep noise that is the edge of the band and not a peak.
 - New warning `harmonicTemplate:shortWindow`, when the record is shorter than `Window` cycles of `f0` and the window shrinks to fit.
 - New warning `estimateIRASA:FieldTripFailed`, when FieldTrip is found but its analysis fails. Only `ftInfo.message` said so before.
+- `shapeNoiseWrapper` now stops when `K` is given without `F0` or `F0Band` (new error `shapeNoiseWrapper:f0Required`), or when `F0Band` holds one NaN
+  (`harmonicTemplate:f0Band`). Both used to skip the template silently, so the surrogate was made from the whole movement.
 - `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
 - New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and
   said nothing. `shapeNoise` passes the warning on for its segment. The estimates are the same, and `PeakCheck=false` silences it.
