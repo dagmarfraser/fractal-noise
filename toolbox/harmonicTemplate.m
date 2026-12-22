@@ -27,17 +27,20 @@ function [resid, fit, info] = harmonicTemplate(x, fs, f0, K, options)
 %                 steep noise the highest peak can sit at the low edge of the band, and the
 %                 estimate is then wrong without any error.
 %   Window      - Window length in cycles of f0 (default 4, at least 2).
-%   EndAnchored - Add a final window that ends on the last sample (default true).
+%   EndAnchored - Add a final window that ends on the last sample (default true). With false, the
+%                 samples after the last whole window have no residual and are not returned.
 %   Trend       - Include a linear trend in each window (default true).
 %   Crop        - Drop about a quarter of a window at each end, where the residual is least
-%                 reliable (default true). false returns the full length.
+%                 reliable (default true). It drops less from the end when fewer than about 100
+%                 samples would be left. false returns every sample that has a residual: all but
+%                 the first and last, where the Hann weight is zero.
 %
 % OUTPUTS:
 %   resid - The residual, for samples info.index(1) to info.index(2) of x.
 %   fit   - The fitted template over the same samples.
 %   info  - Struct: f0, K, WindowSamples, Hop (samples between windows), nWindows, index
-%           ([first last] sample of x returned), Covered (true when every returned sample was in
-%           a window) and Crop.
+%           ([first last] sample of x returned), Covered (every returned sample was in a window;
+%           always true since v2.1.0) and Crop.
 %
 % ERRORS: harmonicTemplate:nonFinite, f0Band (f0 is [] and F0Band is missing or invalid), f0,
 %   nyquist, and tooShort (no window fits; the function does not return zeros).
@@ -135,6 +138,8 @@ else
     first = 1;
     last = nSamples;
 end
+first = max(first, find(covered, 1, "first"));       % a sample without any weight has no residual
+last = min(last, find(covered, 1, "last"));
 resid = fullResidual(first:last, :);
 fit = x(first:last, :) - resid;
 info = struct("f0", f0, "K", K, "WindowSamples", windowLength, "Hop", hop, ...

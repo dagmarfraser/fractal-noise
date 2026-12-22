@@ -46,9 +46,25 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
             rng(5);  x = randn(1350, 1);   % window 400 samples, hop 200: windows end at 1200 without the anchor, an uncovered tail of 150 > the 100-sample crop
             [~, ~, a] = harmonicTemplate(x, 100, 1, 1, EndAnchored=false);
             [~, ~, b] = harmonicTemplate(x, 100, 1, 1, EndAnchored=true);
-            testCase.verifyFalse(a.Covered);
+            testCase.verifyTrue(a.Covered);
             testCase.verifyTrue(b.Covered);
+            testCase.verifyEqual(a.index(2), 1199);   % the last whole window ends at 1200, where its weight is zero
+            testCase.verifyEqual(b.index(2), 1250);
             testCase.verifyEqual(b.nWindows, a.nWindows + 1);
+        end
+
+        function testOnlySamplesWithAResidualAreReturned(testCase)
+            % A sample that no window weights has no residual. It used to come back as exactly 0.
+            rng(10);
+            x = randn(1350, 2);
+            [r, f, info] = harmonicTemplate(x, 100, 1, 1, Crop=false);
+            testCase.verifyEqual(info.index, [2, 1349]);
+            testCase.verifyEqual(size(r), [1348, 2]);
+            testCase.verifyTrue(all(r ~= 0, "all"));
+            testCase.verifyEqual(r + f, x(2:1349, :), "AbsTol", 1e-10);
+            [r, ~, info] = harmonicTemplate(x, 100, 1, 1, Crop=false, EndAnchored=false);
+            testCase.verifyEqual(info.index, [2, 1199]);
+            testCase.verifyTrue(all(r ~= 0, "all"));
         end
 
         function testMatchesProjectRunnerForTwoAxes(testCase)

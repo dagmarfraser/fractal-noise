@@ -5,7 +5,7 @@
 
 ## v2.1.0 -- 2026-12-22
 
-Two results change, both of `estimateIRASA`: `sigmaEst`, and every estimate from a series whose mean is not zero. Everything else a function returns is the same, apart from the new errors and warnings listed here.
+Three results change: `sigmaEst` of `estimateIRASA`, its estimates from a series whose mean is not zero, and which samples `harmonicTemplate` returns with `Crop=false` or `EndAnchored=false`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
 
 - `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
   119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
@@ -16,6 +16,10 @@ Two results change, both of `estimateIRASA`: `sigmaEst`, and every estimate from
 - `estimateIRASA` removes the mean of `x` first. Before, a constant offset leaked into the band and raised the exponent: by up to 0.76 for an offset of
   100 times the SD, and by 0.02 at most for the small means of noise itself. With `Prewhiten` the offset never mattered. `Resampling="legacy"` keeps the
   old behaviour.
+- `harmonicTemplate` returns only samples that have a residual. A sample that no window weights came back as exactly 0, and only `info.Covered` said so.
+  With `Crop=false` the output is now shorter than the input (the first and last sample are left out), and with `EndAnchored=false` it stops at the
+  last whole window. `info.index` says which samples you have. Results with the default settings are the same, except on short, slowly sampled
+  records whose last sample was such a zero.
 - New warning `estimateIRASA:FieldTripFailed`, when FieldTrip is found but its analysis fails. Only `ftInfo.message` said so before.
 - `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
 - New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and
