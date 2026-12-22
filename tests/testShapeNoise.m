@@ -153,6 +153,99 @@ classdef testShapeNoise < matlab.unittest.TestCase
             testCase.verifyEqual(info.i1 - info.i0, [1 1] * (info.L - 1));
         end
 
+        function testPhasesAreRandom(testCase)
+            % The surrogate's phases must be unrelated to the segment's, to another draw's and to the other channel's.
+            rng(41);
+            x = [noiseXu(1500, 2, 1, 133), noiseXu(1500, 2, 1, 133)];
+            rng(1);
+            [first, info] = shapeNoise(x, 133, [], AlphaBand=[1 20], AlphaTol=100);    % takes the first draw
+            rng(2);
+            second = shapeNoise(x, 133, [], AlphaBand=[1 20], AlphaTol=100);
+            nPositive = floor((info.L - 1) / 2);         % leaves out DC and, for even L, the highest frequency
+            shift = NaN(nPositive, 2);
+            otherShift = NaN(nPositive, 2);
+            for ch = 1:2
+                source = x(info.i0(ch):info.i1(ch), ch);
+                shift(:, ch) = phaseShift(first(:, ch), source);
+                otherShift(:, ch) = phaseShift(second(:, ch), source);
+            end
+            % Mean resultant length of the angle and of twice the angle. Random phases exceed 3/sqrt(n) once in 8000.
+            notEven = @(angles) max(abs([mean(exp(1i * angles)), mean(exp(2i * angles))])) * sqrt(nPositive);
+            for ch = 1:2
+                testCase.verifyLessThan(notEven(shift(:, ch)), 3, "Against the segment, channel " + ch);
+                testCase.verifyLessThan(notEven(shift(:, ch) - otherShift(:, ch)), 3, "Between two seeds, channel " + ch);
+            end
+            testCase.verifyLessThan(notEven(phaseShift(first(:, 1), first(:, 2))), 3, "Between the two channels");
+        end
+
+        function testAmplitudesAreTheSegments(testCase)
+            isOdd = false(1, 0);
+            for seed = 1:8
+                rng(seed);
+                x = noiseXu(600, 1, 1, 133);
+                [n, info] = shapeNoise(x, 133, [], AlphaBand=[1 20], AlphaTol=100);  % the first draw is taken
+                source = x(info.i0:info.i1);
+                wanted = abs(fft(source - mean(source)));
+                got = abs(fft(n));
+                testCase.verifyEqual(got(2:end), wanted(2:end), "RelTol", 1e-9, "Seed " + seed);
+                isOdd(end + 1) = mod(info.L, 2) == 1; %#ok<AGROW>
+            end
+            testCase.verifyTrue(any(isOdd) && any(~isOdd), "These seeds should give both odd and even lengths.");
+        end
+
+        function testDetectLevelsAndEndMeasures(testCase)
+            % q(m) is the level that one of m squared Gaussian steps exceeds on average: a chance of 1/m each.
+            rng(43);
+            x = noiseXu(1000, 3, 1, 133);
+            [~, info] = shapeNoise(x, 133, [], AlphaBand=[1 20]);
+            chance = @(q) gammainc(q / 2, 0.5, "upper");      % of a squared standard normal above q
+            testCase.verifyEqual(chance(info.qJ), 1 / (info.L - 1), "RelTol", 1e-9);
+            testCase.verifyEqual(chance(info.qS), 1 / (info.L - 2), "RelTol", 1e-9);
+            [step, curve] = endMeasures(x(info.i0:info.i1));
+            testCase.verifyEqual(info.cJump, step, "RelTol", 1e-9);
+            testCase.verifyEqual(info.cSlipMax, max(curve), "RelTol", 1e-9);
+            testCase.verifyEqual(info.cSlip, mean(curve), "RelTol", 1e-9);
+        end
+
+        function testLongestSegmentIsChosenUnderEveryRule(testCase)
+            % Works each rule out again, start by start. The segment returned must obey its rule, and at every longer length
+            % at least one channel must have no segment that does.
+            ruleArgs = {{"SegmentRule", "detect"}, ...
+                {"SegmentRule", "budget", "SegmentBudget", 0.01}, ...
+                {"SegmentRule", "tol", "FairShareTol", 1}};
+            nNone = 0;
+            for seed = 1:12
+                rng(seed);
+                x = noiseXu(220, 2 + (seed > 6), 1, 133);     % alpha 2, then 3
+                if mod(seed, 2) == 0
+                    x = [x, noiseXu(220, 1, 1, 133)]; %#ok<AGROW> two channels for even seeds
+                end
+                for args = ruleArgs
+                    rule = args{1}{2};
+                    level = 1;                            % FairShareTol; "detect" has no setting
+                    if rule == "budget"
+                        level = 0.01;
+                    end
+                    name = "Rule " + rule + ", seed " + seed;
+                    longest = 119;                        % when there is none: nothing at 120 or more may obey
+                    try
+                        [~, info] = shapeNoise(x, 133, 1, args{1}{:}, AlphaBand=[1 20], AlphaTol=100, PeakCheck=false);
+                        longest = info.L;
+                    catch err
+                        testCase.verifyEqual(string(err.identifier), "shapeNoise:noSegment", name);
+                        nNone = nNone + 1;
+                    end
+                    for ch = 1:size(x, 2) * (longest >= 120)
+                        testCase.verifyTrue(obeysRule(x(info.i0(ch):info.i1(ch), ch), rule, level), name);
+                    end
+                    for L = longest + 1:size(x, 1)
+                        testCase.verifyFalse(everyChannelHasSegment(x, L, rule, level), name + ", length " + L);
+                    end
+                end
+            end
+            testCase.verifyLessThan(nNone, 18, "Most of the 36 cases should have a segment.");
+        end
+
         function testReproducibleWithSeed(testCase)
             rng(10);  x = noiseXu(1200, 3.5, 1, 133);
             rng(3);  n1 = shapeNoise(x, 133, []);
@@ -241,4 +334,40 @@ classdef testShapeNoise < matlab.unittest.TestCase
             testCase.verifyWarning(@() shapeNoise(x, 100, 2.0, Method="legacy"), "shapeNoise:legacyConstruction");
         end
     end
+end
+
+function shift = phaseShift(surrogate, source)
+% Phase of the surrogate minus that of its source (its segment, or another surrogate), at the frequencies strictly between 0 and fs/2.
+positive = 2:floor((numel(source) - 1) / 2) + 1;
+ratio = fft(surrogate) ./ fft(source - mean(source));
+shift = angle(ratio(positive));
+end
+
+function [step, curve] = endMeasures(x)
+% Squared step across the join, and the two squared second differences there, over the segment's own means.
+step = (x(1) - x(end))^2 / mean(diff(x).^2);
+curve = [x(2) - 2 * x(1) + x(end), x(1) - 2 * x(end) + x(end - 1)].^2 / mean(diff(x, 2).^2);
+end
+
+function isMet = obeysRule(x, rule, level)
+% The three rules as the help states them.
+L = numel(x);
+[step, curve] = endMeasures(x);
+switch rule
+    case "detect"
+        q = @(m) 2 * gammaincinv(1 / m, 0.5, "upper");
+        isMet = step <= q(L - 1) && all(curve <= q(L - 2));
+    case "budget"
+        isMet = step <= level * (L - 1) && sum(curve) <= level * (L - 2);    % share of the summed energy
+    case "tol"
+        isMet = step <= level && mean(curve) <= level;
+end
+end
+
+function found = everyChannelHasSegment(x, L, rule, level)
+found = true;
+for ch = 1:size(x, 2)
+    starts = 1:size(x, 1) - L + 1;
+    found = found && any(arrayfun(@(i) obeysRule(x(i:i + L - 1, ch), rule, level), starts));
+end
 end

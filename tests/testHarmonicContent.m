@@ -96,8 +96,9 @@ classdef testHarmonicContent < matlab.unittest.TestCase
             testCase.verifyError(@() harmonicContent(x, 100, 49), "harmonicContent:nyquist");
         end
         function testChannelsAreAveragedNotFirstOnly(testCase)
+            rng(7);
             x1 = cumsum(randn(3001, 1)) * 0.01;                    % channel 1: no harmonic at all
-            rng(7);  x2 = testHarmonicContent.drawing(3, 91);      % channel 2: three harmonics
+            x2 = testHarmonicContent.drawing(3, 91);               % channel 2: three harmonics (91 is its own seed)
             testCase.verifyEqual(harmonicContent(x1, 100, 1.2), 1);
             testCase.verifyEqual(harmonicContent([x1 x2], 100, 1.2), 3);
         end

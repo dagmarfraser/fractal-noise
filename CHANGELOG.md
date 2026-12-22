@@ -88,6 +88,9 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
   references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice.md`, with the runner, comparison
   script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
   with the segment it was built from.
+- Tests: `shapeNoise` surrogates are now checked for random phases (against the segment, between seeds, between channels), exact amplitudes, the end
+  measures and their levels, and that the segment is the longest that obeys its rule, under all three rules. Twelve deliberate faults of this
+  kind passed the earlier tests; all are now caught. One test covers every public function with only the toolbox on the path.
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
   `validation/checkTemplateKnee`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.

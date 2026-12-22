@@ -21,32 +21,48 @@ classdef testToolboxSelfContained < matlab.unittest.TestCase
     end
 
     methods (Test)
-        function testCoreFunctionsWorkWithOnlyToolboxOnPath(testCase)
+        function testEveryFunctionWorksWithOnlyToolboxOnPath(testCase)
+            % restoredefaultpath would cut the link between a MATLAB window and Claude, so not there.
+            isLinked = contains(path, "matlab-mcp-server-");
+            testCase.assumeFalse(isLinked, "This MATLAB is linked to an assistant (MCP); " + ...
+                "run this test in a MATLAB of its own, for example with matlab -batch.");
             originalPath = path();
             testCase.addTeardown(@() path(originalPath));
             restoredefaultpath();
             rehash();
             addpath(testCase.ToolboxDir);
 
-            testCase.verifyEqual(exist("noiseXu", "file"), 2);
-            testCase.verifyEqual(exist("shapeNoise", "file"), 2);
-            testCase.verifyEqual(exist("estimateIRASA", "file"), 2);
-            testCase.verifyEqual(exist("checkSpectralKnee", "file"), 2);
-
+            % One call of every public function. calls lists them, so a new function cannot be forgotten.
+            fs = 100;
+            time = (0:1500)' / fs;
             rng(1);
-            x = noiseXu(1500, 2.0, 5.0, 100);
-            testCase.verifyEqual(numel(x), 1500);
+            noise = noiseXu(numel(time), 2, 0.05, fs);
+            movement = 2 * sin(2 * pi * time) + noise;
+            wrapped = {movement, fs, "K", 1, "F0", 1, "AlphaBand", [1 20]};
+            calls = struct( ...
+                "noiseXu", @() noiseXu(1500, 2, 1, fs), ...
+                "estimateIRASA", @() estimateIRASA(noise, fs, 1, 20), ...
+                "estimateWhittleAlpha", @() estimateWhittleAlpha(noise, fs, 1, 20), ...
+                "checkSpectralKnee", @() checkSpectralKnee(noise, fs), ...
+                "shapeNoise", @() shapeNoise(noise, fs, [], AlphaBand=[1 20]), ...
+                "harmonicContent", @() harmonicContent(movement, fs, 1), ...
+                "harmonicTemplate", @() harmonicTemplate(movement, fs, 1, 1), ...
+                "shapeNoiseWrapper", @() shapeNoiseWrapper(wrapped{:}), ...
+                "cetNoiseWrapper", @() cetNoiseWrapper(K=2, FirstYear=1990), ...
+                "convertScalingExponent", @() convertScalingExponent(0.9, "DFA", "alpha"), ...
+                "summariseShapeNoiseBatch", @() summariseShapeNoiseBatch({surrogateInfo(noise, fs)}));
 
-            [a, s, p, f] = estimateIRASA(x, 100, 1.0, 25.0);
-            testCase.verifyTrue(isfinite(a));
-            testCase.verifyTrue(isfinite(s));
-            testCase.verifyEqual(numel(p), numel(f));
-
-            [n, info] = shapeNoise(x, 100, []);
-            testCase.verifyEqual(size(n), [info.L, 1]);
-
-            result = checkSpectralKnee(x, 100);
-            testCase.verifyTrue(ismember(result.verdict, ["strong", "marginal", "none"]));
+            files = dir(fullfile(testCase.ToolboxDir, "*.m"));
+            [~, public] = fileparts(string({files.name}));
+            testCase.verifyEqual(sort(string(fieldnames(calls)))', sort(public), ...
+                "Every public function needs a call here.");
+            for name = string(fieldnames(calls))'
+                testCase.verifyNotEmpty(calls.(name)(), name);
+            end
         end
     end
+end
+
+function info = surrogateInfo(noise, fs)
+[~, info] = shapeNoise(noise, fs, [], AlphaBand=[1 20]);
 end

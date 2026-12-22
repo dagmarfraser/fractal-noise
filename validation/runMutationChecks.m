@@ -82,6 +82,18 @@ HC = "testHarmonicContent";
 SB = "testSummariseShapeNoiseBatch";
 CS = "testConvertScalingExponent";  NX = "testNoiseXu";  WA = "testEstimateWhittleAlpha";  IR = "testEstimateIRASA";  CK = "testCheckSpectralKnee";
 M = [
+ mk("S9", "shapeNoise", SN, "the segment itself returned as the surrogate", "candidate = randomPhaseCopy(amplitude, std(source));", "candidate = source;")
+ mk("S10", "shapeNoise", SN, "channels share their phases", "    draw = drawUntilAccepted(sources(:, ch), target(ch), fs, band, ...", "    if ch == 1, shared = rng; else, rng(shared); end" + newline + "    draw = drawUntilAccepted(sources(:, ch), target(ch), fs, band, ...")
+ mk("S11", "shapeNoise", SN, "phases only 0 or pi", "exp(2i * pi * rand(nPositive, 1))", "sign(randn(nPositive, 1))")
+ mk("S12", "shapeNoise", SN, "one amplitude 1% too large", "amplitude = abs(fft(source - mean(source)));", "amplitude = abs(fft(source - mean(source)));  amplitude(3) = 1.01 * amplitude(3);")
+ mk("S13", "shapeNoise", SN, "highest frequency dropped (even L)", "spectrum(nyquist) = amplitude(nyquist) * sign(randn);", "spectrum(nyquist) = 0;")
+ mk("S14", "shapeNoise", SN, "level q(n) replaced by 2 ln n", "level = 2 * erfcinv(1 / n)^2;", "level = 2 * log(n);")
+ mk("S15", "shapeNoise", SN, "cSlipMax is the mean, not the larger", "segment.cSlipMax(ch) = max(curveAtStart, curveAtEnd) / meanCurve;", "segment.cSlipMax(ch) = (curveAtStart + curveAtEnd) / 2 / meanCurve;")
+ mk("S16", "shapeNoise", SN, "every other length skipped in the search", "for L = nSamples:-1:options.MinLength", "for L = nSamples:-2:options.MinLength")
+ mk("S17", "shapeNoise", SN, "search stricter than the rule", "if all(smallest <= 1)", "if all(smallest <= 0.8)")
+ mk("S18", "shapeNoise", SN, "slope checked at the start only", "curvePart = max(curveAtStart, curveAtEnd) ./ meanCurve / largestExpected(L - 2);", "curvePart = curveAtStart ./ meanCurve / largestExpected(L - 2);")
+ mk("S19", "shapeNoise", SN, "budget rule uses the tol step", "stepPart = stepRatio / (budget * (L - 1));", "stepPart = stepRatio / options.FairShareTol;")
+ mk("S20", "shapeNoise", SN, "tol rule twice as loose for the step", "stepPart = stepRatio / options.FairShareTol;", "stepPart = stepRatio / (2 * options.FairShareTol);")
  mk("T1", "harmonicTemplate", HT, "drop the Hann weights", "hann = 0.5 * (1 - cos(2 * pi * sampleInWindow / (windowLength - 1)));", "hann = ones(windowLength, 1);")
  mk("T2", "harmonicTemplate", HT, "remove one harmonic from the design", "for h = 1:K" + newline, "for h = 1:max(K - 1, 0)" + newline)
  mk("T9", "harmonicTemplate", HT, "samples without a residual returned as 0", "last = min(last, find(covered, 1, ""last""));", "last = min(last, nSamples);")

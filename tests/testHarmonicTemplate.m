@@ -109,6 +109,9 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
         function testErrorPaths(testCase)
             x = randn(500, 1);
             testCase.verifyError(@() harmonicTemplate(x, 100, [], 1), "harmonicTemplate:f0Band");
+            for f0 = [0 -1 NaN]
+                testCase.verifyError(@() harmonicTemplate(x, 100, f0, 1), "harmonicTemplate:f0", "f0 = " + f0);
+            end
             testCase.verifyError(@() harmonicTemplate(x, 100, 0.01, 1), "harmonicTemplate:tooShort");   % 4 cycles of 0.01 Hz = 400 s
             testCase.verifyError(@() harmonicTemplate(x, 100, 30, 3), "harmonicTemplate:nyquist");
             testCase.verifyError(@() harmonicTemplate([x; NaN], 100, 1, 1), "harmonicTemplate:nonFinite");

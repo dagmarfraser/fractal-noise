@@ -83,13 +83,6 @@ classdef testEstimateWhittleAlpha < matlab.unittest.TestCase
             testCase.verifyError(@() estimateWhittleAlpha(randn(80, 1), 240, 1, 100), "estimateWhittleAlpha:short");
         end
 
-        function testWorksWithOnlyToolboxOnPath(testCase)
-            originalPath = path();  testCase.addTeardown(@() path(originalPath));
-            restoredefaultpath();  rehash();  addpath(testCase.ToolboxDir);
-            rng(1);  a = estimateWhittleAlpha(noiseXu(1500, 3.0, 1, 100), 100, 1, 20);
-            testCase.verifyTrue(isfinite(a));
-        end
-
         function testDfaPreEstimateKnownAnswers(testCase)
             % The DFA-3 pre-estimate is returned as a spectral exponent (2H - 1): about 0 for white noise, about 2 for alpha-2 noise.
             rng(2);  [~, ~, iw] = estimateWhittleAlpha(randn(3000, 1), 240, 1, 20);
@@ -158,7 +151,6 @@ classdef testEstimateWhittleAlpha < matlab.unittest.TestCase
             testCase.verifyTrue(isfinite(a));
             testCase.verifyEqual(info.peakHz, 10, "AbsTol", 0.2);
             testCase.verifyGreaterThan(info.peakRatio, info.peakThreshold);
-            [~, msg] = lastwarn;  %#ok<ASGLU>
             w = warning("off", "estimateWhittleAlpha:peakInBand");  restore = onCleanup(@() warning(w));  %#ok<NASGU>
             lastwarn("");  estimateWhittleAlpha(x, 240, 1, 20, AlphaBounds=[-20 30]);  [m, id] = lastwarn;
             testCase.verifyEqual(string(id), "estimateWhittleAlpha:peakInBand");

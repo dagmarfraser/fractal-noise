@@ -110,9 +110,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
             testCase.verifyEqual(pmInfo.message, "");
             % Sanity, not precision: HB and PM share the same PSD estimator
             % and differ only in the resampling-median step, so at this
-            % alpha (comfortably inside the [-2,6] verified range) they
-            % should not be wildly discrepant -- see
-            % README_IRASAThreeWayAgreement_v001.md Section 3, alpha=2-3 rows.
+            % alpha they should not be wildly discrepant.
             testCase.verifyLessThan(pmInfo.gapHBPM, 1.0);
         end
 
@@ -259,7 +257,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
 
         function testSigmaIsTheStandardDeviationOfSteepNoise(testCase)
             % Steep noise has almost all its power inside the valid band, so sigmaEst must be close to std(x), whatever the
-            % size of x. White noise cannot show an error of sqrt(2), because the part of its band that is missing hides it.
+            % size of x. testSigmaOfUnitWhiteNoise checks the same thing where only part of the variance is in the band.
             for method = ["pmtm", "welch"]
                 for alpha = [2, 3]
                     ratio = NaN(20, 1);
