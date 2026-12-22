@@ -23,8 +23,10 @@ function S = summariseShapeNoiseBatch(infos, options)
 %   Margin      - Share the warning tests against (0.95).
 %   Standard    - Share reported for information (0.99).
 %   Level       - One-sided significance level of both tests (0.01).
-%   MinChannels - Fewest channels for which the warning is tested (90, the smallest batch with at
-%                 least 80% power to detect a true share of 85% with the default Margin and Level).
+%   MinChannels - Fewest channels for which the warning is tested (90). With the default Margin and
+%                 Level, a true share of 85% is detected with a power of at least 80% at every size
+%                 from 90 to 140 (validation/computeBatchPower.m). Sizes 82 to 85 reach it too, but
+%                 86 to 89 do not.
 %
 % OUTPUT:
 %   S - Struct:

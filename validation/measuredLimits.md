@@ -71,6 +71,8 @@ The `Cut` of 2 is our own convention, not a published threshold.
 
 ## summariseShapeNoiseBatch
 
+**At least 90 channels** (`computeBatchPower.m`, exact). The chance of the warning when the true share is 85%, with the default `Margin` and `Level`, is at least 80% for 82 to 85 channels and for every size from 90 to 140. It goes up and down with the size because a count has steps.
+
 The 99% standard comes from exact references (alpha 0.5 to 4.5, fs 133 and 240 Hz, N 1000 and 3000), where at least 99% of channels that pass the segment rule are accepted within `MaxDraw` = 20.
 
 ## estimateIRASA
