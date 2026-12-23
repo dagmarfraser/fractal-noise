@@ -41,9 +41,9 @@ flag in the output), never silent.
 
 ## Releases
 
-Releases are tagged `vX.Y.Z` on `main` (semantic versioning). Note that every
-push to `main` also publishes a new version on MATLAB File Exchange, so changes
-land on a branch first and reach `main` through a pull request.
+Releases are tagged `vX.Y.Z` on `main` (semantic versioning). Changes land on a
+branch first and reach `main` through a pull request. MATLAB File Exchange takes
+its versions from the GitHub Releases, so a push to `main` does not publish there.
 
 ## Support and governance
 
