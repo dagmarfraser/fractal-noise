@@ -12,9 +12,9 @@ function result = checkSpectralKnee(resid, fs, options)
 %
 % BEFORE YOU USE THE VERDICT (validation/checkTemplateKnee.m):
 %   - Do not use it on a residual of harmonicTemplate. Stripping removes power at and below the
-%     tracing frequency, which makes this very bend: 1600 of 1600 series without a knee were
+%     tracing frequency, which makes this very bend: 4795 of 4800 series without a knee were
 %     called "strong" after it.
-%   - On series without a knee that were not stripped, up to 12% were called "strong".
+%   - On series without a knee that were not stripped, up to 13% were called "strong".
 %   - It uses IRASA without differencing, so it is unreliable above a slope of about 3.
 %
 % METHOD: take the IRASA spectrum (estimateIRASA) from WideBandLow upwards, fit both models to its

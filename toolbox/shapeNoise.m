@@ -114,8 +114,8 @@ function [n, info] = shapeNoise(resid, fs, alpha, options)
 %   A failure is an error, or a channel returned as NaN with a warning; it never comes back as
 %   noise. Steeper series work when they have a low-frequency break or leak, as movement
 %   recordings do: two public tablet datasets, each axis alone with AlphaBand [1 20], gave a
-%   surrogate for 188 of 188 axes and 692 of 718 (medians of 300 repeats; ranges 187-188 and
-%   685-697; validation/tabletSmoothing/checkRealAcceptance).
+%   surrogate for 188 of 188 axes and 694 of 718 (medians of 300 repeats; ranges 187-188 and
+%   685-700; validation/tabletSmoothing/checkRealAcceptance).
 %   These checks cover fs 120-300 Hz, N 1000 and 3000 and the band 1-20 Hz. For longer records,
 %   other bands or other units, compare the surrogate with your data before relying on it.
 %

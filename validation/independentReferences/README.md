@@ -26,12 +26,14 @@ Sources: 50 exact references per alpha (fs 133 Hz, 3000 samples), and each axis 
 
 | Method | Exact ref. alpha 2 | 3.5 | 4.5 | 6.5 | Cook controls | Hickman placebo | Tablets: velocity, acceleration within 5% |
 |---|---|---|---|---|---|---|---|
-| `fftnoise` (bundled; Grinsted) | -0.03 to +0.01 | -1.40 to -1.35 | -2.50 to -2.48 | -4.48 to -4.46 | -2.48 | -2.72 to -2.70 | 27%, 3 to 4%; 38%, 9% |
-| nolitsa `ft` | -0.01 | -1.40 to -1.36 | -2.51 to -2.47 | -4.46 to -4.43 | -2.50 to -2.47 | -2.71 to -2.69 | 27%, 3 to 4%; 38%, 9% |
-| nolitsa `iaaft` | -0.03 to -0.00 | -1.40 to -1.37 | -2.51 to -2.44 | -4.50 to -4.44 | -2.52 to -2.49 | -2.79 to -2.76 | 21 to 23%, 0 to 1%; 36 to 37%, 6% |
-| nolitsa `ft` on its `mismatch()` segment | -0.00 to +0.02 | -1.41 to -1.32 | -2.52 to -2.45 | -4.50 to -4.42 | -1.05 to -0.98 | -1.44 to -1.41 | 80%, 43%; 80 to 81%, 49 to 50% |
-| nonlinearTseries `FFTsurrogate` | -0.02 to +0.01 | -1.38 to -1.35 | -2.52 to -2.43 | -4.49 to -4.44 | -2.50 to -2.49 | -2.74 to -2.69 | 27%, 4%; 38%, 9% |
-| `shapeNoise` | -0.02 to -0.00 | -0.01 to +0.05 (39 to 45 of 50) | -0.08 to +0.07 (11 to 13 of 50) | no surrogate (0 of 50) | +0.00 to +0.01 (187 to 188 of 188) | -0.02 to -0.01 (692 to 693 of 718) | 100%, 100%; 100%, 100% |
+| `fftnoise` (bundled; Grinsted) | -0.03 to +0.01 | -1.40 to -1.35 | -2.50 to -2.48 | -4.48 to -4.46 | -2.49 to -2.48 | -2.74 | 28%, 3 to 4%; 38%, 8% |
+| nolitsa `ft` | -0.01 | -1.40 to -1.36 | -2.51 to -2.47 | -4.46 to -4.43 | -2.50 to -2.48 | -2.75 to -2.70 | 28%, 3 to 4%; 38%, 8% |
+| nolitsa `iaaft` | -0.03 to -0.00 | -1.40 to -1.37 | -2.51 to -2.44 | -4.50 to -4.44 | -2.53 to -2.49 | -2.80 to -2.78 | 22 to 24%, 0 to 1%; 36 to 37%, 5 to 6% |
+| nolitsa `ft` on its `mismatch()` segment | -0.00 to +0.02 | -1.41 to -1.32 | -2.52 to -2.45 | -4.50 to -4.42 | -1.05 to -1.04 | -1.45 to -1.42 | 79%, 44 to 45%; 80%, 47 to 48% |
+| nonlinearTseries `FFTsurrogate` | -0.02 to +0.01 | -1.38 to -1.35 | -2.52 to -2.43 | -4.49 to -4.44 | -2.49 | -2.76 to -2.71 | 28%, 4%; 38%, 8% |
+| `shapeNoise` | -0.02 to -0.00 | -0.01 to +0.05 (39 to 45 of 50) | -0.08 to +0.07 (11 to 13 of 50) | no surrogate (0 of 50) | -0.00 to +0.01 (187 to 188 of 188) | -0.02 to -0.01 (694 to 697 of 718) | 100%, 100%; 100%, 99.6 to 99.9% |
+
+The comparison is not like for like. The other methods get one draw each, whatever it looks like. `shapeNoise` draws up to 20 times and is scored only when it accepts a draw, so part of its accuracy is selection; the numbers in brackets say how often it returned one. The nearest like-for-like comparison is nolitsa `ft` on its `mismatch()` segment, which also matches the ends.
 
 Every method that randomises the phases of the whole series, in MATLAB, Python or R, loses the steep exponent: from alpha 3.5 upwards the surrogate reads 1.3 to 4.5 lower, and its acceleration noise is tens to thousands of times that of the source. This is the end mismatch (Schreiber and Schmitz 2000). Choosing the best-matched segment first (nolitsa's `mismatch()`, Ehlers et al. 1998) helps on the tablet recordings but not on the steep references. Whenever `shapeNoise` returns a surrogate, its exponent is within 0.3 of the source's (that is how a draw is selected), and on the tablets its velocity and acceleration noise are within 10%. On the exact references the velocity noise is within 3%; the acceleration noise is within 5% for every surrogate up to alpha 2.5 and for 82 to 90% at 3.5, where the largest difference was 21%. On steep noise with no low-frequency break it often returns none, with an error rather than a wrong surrogate: it made 39 to 45 of 50 at alpha 3.5, 11 to 13 at 4.5, 0 to 2 at 5.5 and none at 6.5 (see the `shapeNoise` help). The tablet surrogates are the first repeat of `tabletSmoothing/checkRealAcceptance`, draw for draw. Full table: `expected/runIndependentReferences_surrogates.csv`.
 

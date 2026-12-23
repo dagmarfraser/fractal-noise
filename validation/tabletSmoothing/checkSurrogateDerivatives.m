@@ -17,11 +17,12 @@ function [summary, drawTable] = checkSurrogateDerivatives(cookFolder, hickmanFol
 %
 %   summary    one row per dataset, K and master. The number of recordings with a surrogate on both
 %              axes over the replicates (describeCounts). Then, each worked out within a replicate and
-%              given as the median over replicates: the median vel and acc ratio over all axes
-%              (vel, acc), the same over the medians of each person (velPerson, accPerson), the share
-%              of axes within 5% and 10% of 1 (each axis counts on its own), the residual alpha over the medians of each
-%              person, and the median surrogate minus residual alpha (dAlpha). Then the extremes over
-%              every draw and axis: velMin, velMax, accMin, accMax and dAlphaMax (largest size).
+%              given as the median over replicates: the median vel and acc ratio over all axes (vel,
+%              acc), the same over the medians of each person (velPerson, accPerson), the share of
+%              axes within 5% and 10% of 1 (each axis counts on its own), the residual alpha over
+%              the medians of each person, and the median surrogate minus residual alpha (dAlpha).
+%              Then the extremes over every draw and axis: velMin, velMax, accMin, accMax and
+%              dAlphaMax (largest size).
 %   drawTable  the manifest: one row per recording, K, master and replicate, with its substream;
 %              vel, acc, alpha and dAlpha have one column per axis
 %

@@ -87,4 +87,4 @@ The 99% standard comes from exact references (alpha 0.5 to 4.5, fs 133 and 240 H
 
 ## checkSpectralKnee
 
-`checkTemplateKnee.m`: in break-free noise (`noiseXu`, `Phi` = 1, alpha 2 to 5, fs 133 Hz) stripping a 1 Hz template made the verdict "strong" in every one of 1600 series, against 0 to 12% without it.
+`checkTemplateKnee.m`: in break-free noise (`noiseXu`, `Phi` = 1, alpha 2 to 5, fs 133 Hz) stripping a 1 Hz template made the verdict "strong" in 4795 of 4800 series (three master seeds; the other five were 4 "marginal" and 1 "none"), against 0 to 13% per cell without it.

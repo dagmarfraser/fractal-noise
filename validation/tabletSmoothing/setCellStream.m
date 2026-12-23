@@ -8,11 +8,11 @@ function [substream, restore] = setCellStream(master, set, person, recording, it
 %   functions too, draws from the stream. Clear restore to put the previous stream back.
 %
 %   master     seed of the threefry4x64_20 generator
-%   set        "Cook CTRL" (1), "Hickman PLAC" (2), "exact reference" (3), "generator" (4) or
-%              "template knee" (5)
-%   person     sets 1 and 2: the participant, as a number or as in "S012"; sets 3 to 5: 10 * alpha
+%   set        "Cook CTRL" (1), "Hickman PLAC" (2), "exact reference" (3), "generator" (4),
+%              "template knee" (5) or "template alpha" (6)
+%   person     sets 1 and 2: the participant, as a number or as in "S012"; sets 3 to 6: 10 * alpha
 %   recording  sets 1 and 2: number of the recording within the person; set 3: number of the series;
-%              set 4: sampling rate, Hz; set 5: number of samples / 1000
+%              set 4: sampling rate, Hz; set 5: number of samples / 1000; set 6: 1
 %   item       sets 1 to 3:
 %                 0            the reference series itself (set 3)
 %                 1, 2         shapeNoise on that principal axis of the recording
@@ -20,13 +20,14 @@ function [substream, restore] = setCellStream(master, set, person, recording, it
 %                 21, 22       fftnoise on that axis
 %                 31, 32       seed handed to Python for that axis
 %                 41, 42       seed handed to R for that axis
-%              set 4: number of the generator, plus 50 for the series of 3000 samples; set 5: 0
+%              set 4: number of the generator, plus 50 for the series of 3000 samples; sets 5, 6: 0
 %   replicate  0 to 999
 %
 %   substream  set * 1e11 + person * 1e8 + recording * 1e5 + item * 1e3 + replicate, for the manifest
 %
 %   Never renumber a set or an item: that would change every published number drawn from it.
-sets = ["Cook CTRL", "Hickman PLAC", "exact reference", "generator", "template knee"];
+sets = ["Cook CTRL", "Hickman PLAC", "exact reference", "generator", ...
+    "template knee", "template alpha"];
 setNumber = find(sets == set);
 if isstring(person) || ischar(person)
     person = double(extractAfter(string(person), 1));

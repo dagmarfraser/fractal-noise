@@ -83,7 +83,7 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
   noise of the recordings. `loadTabletEllipses` reads either group of either study; its defaults are the groups used here.
 - Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence.md`)
   pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance`:
-  188 of 188 axes (Cook et al., controls) and 692 of 718 (Hickman et al., placebo), medians of 300 repeats (ranges 187-188 and 685-697). The entries for v2.0.0 below keep the old figure as history.
+  188 of 188 axes (Cook et al., controls) and 694 of 718 (Hickman et al., placebo), medians of 300 repeats (ranges 187-188 and 685-700). The entries for v2.0.0 below keep the old figure as history.
 - Band advice corrected (README "Choosing the band", `shapeNoise` help): it told users below fs 160 Hz to pick a lower band than 1-20 Hz. On exact
   references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice.md`, with the runner, comparison
   script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
@@ -101,7 +101,7 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
 - Removed 34 development files from `validation/` that no page, test or script relies on: all of `v10`, `v1l` and `irasaXcheck`, and parts of `stage1`
   and `env`. They stay in the git history. What reproduces the estimator calibration (`stage1/runStage1`) is kept, with its package versions.
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
-  `validation/checkTemplateKnee`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
+  `validation/checkTemplateKnee`: "strong" in 4795 of 4800 break-free series after a 1 Hz template, 0 to 13% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 - New `validation/independentReferences`: compares the toolbox with generators and surrogate methods written by others (colorednoise, NeuroDSP and
