@@ -66,7 +66,7 @@ S = summariseShapeNoiseBatch(infos);
 fprintf("%d of %d accepted; median tries %g; decision: %s\n", S.nAccepted, S.nChannels, S.triesMedian, S.decision);
 %%
 %[text] ## Diagnose: `checkSpectralKnee`
-%[text] Tests whether a spectrum is better explained by a shape that levels off at low frequencies (a knee) than by a plain power law. This matters because IRASA (`estimateIRASA` above) assumes no knee. The shape is that of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the noise `noiseXu` makes) at frequencies well below fs/2. Use it for slopes up to about 3. Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend.
+%[text] Tests whether a spectrum is better explained by a shape that levels off at low frequencies (a knee) than by a plain power law. This matters because IRASA (`estimateIRASA` above) assumes no knee. The shape is that of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the noise `noiseXu` makes) at frequencies well below fs/2. Use it for slopes up to about 3. Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend. Here `myResidual` is the random walk made in the `shapeNoise` section. No template was subtracted from it, so the test applies.
 result = checkSpectralKnee(myResidual, 100);
 fprintf("Verdict: %s (deltaAIC=%.2f, knee at %.3f Hz, in fit band: %d)\n", ...
     result.verdict, result.deltaAIC, result.kneeHz, result.kneeInBand);
