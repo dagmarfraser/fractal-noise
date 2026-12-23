@@ -98,8 +98,9 @@ Four results change: `f0` when it is estimated from two or more channels, `sigma
   series and three master seeds; `compareTabletFilters` also counts the recordings in which the best filter leads by a BIC of 10 or more. Only documented
   refusals of a toolbox function (new `tabletSmoothing/refusalId`) count as "no surrogate"; any other error stops the script. A missing expected file, a
   gap in a recording, or only one of the two data folders is an error.
-- Removed 34 development files from `validation/` that no page, test or script relies on: all of `v10`, `v1l` and `irasaXcheck`, and parts of `stage1`
-  and `env`. They stay in the git history. What reproduces the estimator calibration (`stage1/runStage1`) is kept, with its package versions.
+- New `validation/checkTemplateAlpha`: stripping the movement of the README's worked story lowers the exponent of the noise by 0.13 to 0.14 (median).
+- Removed 42 development files from `validation/` that no page, test or script relies on: all of `v10`, `v1l` and `irasaXcheck`, parts of `stage1`
+  and `env`, six saved run logs, `proposal_ShortSegmentDFA.md` and `reportRealPeaks.py`. They stay in the git history. What reproduces the estimator calibration (`stage1/runStage1`) is kept, with its package versions.
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
   `validation/checkTemplateKnee`: "strong" in 4795 of 4800 break-free series after a 1 Hz template, 0 to 13% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.

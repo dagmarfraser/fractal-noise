@@ -66,7 +66,7 @@ fprintf("%d of %d surrogates accepted\n", S.nAccepted, S.nChannels)
 The output reads as follows.
 
 - **Step 2.** `harmonicContent` counts the harmonics that stand out, here K = 2. Read [Choosing K for your data](#choosing-k-for-your-data) before relying on a single count.
-- **Step 4.** `alphaRes` is the exponent of the residual, here 3.2. The noise that went in had 3.5; one estimate scatters, and the template takes some of the low-frequency noise with it. Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend.
+- **Step 4.** `alphaRes` is the exponent of the residual, here 3.2. The noise that went in had 3.5; one estimate scatters, and the template takes some of the low-frequency noise with it: over 600 such records the exponent of the residual was lower by 0.13 to 0.14 (`validation/checkTemplateAlpha.m`). Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend.
 - **Step 5.** Each surrogate is a fresh draw of noise like the residual's. To test a pattern, compute your statistic on the movement and on the surrogates, and compare. If the statistic needs the movement itself, add each surrogate back to the template first. `summariseShapeNoiseBatch` reports whether the surrogates were built reliably across the batch.
 
 If `shapeNoise` warns `estimateWhittleAlpha:peakInBand`, a narrow peak remains in the residual. It is often a harmonic, in which case raise K. `info.peakInBand` records it for each channel.
