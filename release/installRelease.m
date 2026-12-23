@@ -2,7 +2,7 @@ function installRelease(toolboxFile, options)
 %INSTALLRELEASE Install a toolbox file (.mltbx) in place of the earlier versions.
 %   installRelease("Concordance.Toolbox.mltbx") shows this text, lists the earlier versions it
 %   finds, and asks before it replaces each one. Answer y to go on. Any other answer stops it, and
-%   nothing is changed. At the end it checks that MATLAB calls the new functions.
+%   nothing is changed. At the end it checks that MATLAB finds the new functions.
 %
 %   Why not just double-click the file? MATLAB recognises a toolbox by its package ID. If the ID
 %   has changed between two versions, MATLAB keeps both, and may go on calling the old one.
@@ -24,7 +24,7 @@ function installRelease(toolboxFile, options)
 %   It installs the new version before it uninstalls an old one with another ID. If MATLAB refuses
 %   the file, the error says what is installed and what to do.
 %
-%   Restart any other MATLAB window that is open: it keeps the old path.
+%   Restart MATLAB afterwards, in every window. Until then it may use an old function from memory.
 %
 %   From R2026b MathWorks recommends mpmuninstall instead of the uninstallToolbox used here, and
 %   uninstallToolbox leaves the old files on disk, off the path. Not tested in R2026b.
@@ -60,9 +60,9 @@ end
 
 installNew(toolboxFile, new);
 uninstallOthers(found, new);
-rehash   % so that MATLAB does not use an old function from memory
-checkNewIsCalled(new);
-fprintf("Installed %s %s. Restart any other MATLAB window that is open.\n", new.Name, new.Version);
+checkNewIsFound(new);
+fprintf("Installed %s %s. Now restart MATLAB: until then it may use an old function from memory.\n", ...
+    new.Name, new.Version);
 end
 
 function new = readToolboxFile(toolboxFile, unzipped)
@@ -302,7 +302,7 @@ for old = found
 end
 end
 
-function checkNewIsCalled(new)
+function checkNewIsFound(new)
 for k = 1:numel(new.Functions)
     copies = findCopies(new.Functions(k));
     if ~isscalar(copies)
@@ -314,7 +314,7 @@ for k = 1:numel(new.Functions)
         error("installRelease:WrongCopy", ...
             "%s is not the file that was in the toolbox file. Restart MATLAB and check.", copies);
     end
-    fprintf("MATLAB calls %s\n", copies);
+    fprintf("MATLAB finds %s\n", copies);
 end
 end
 

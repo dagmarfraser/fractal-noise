@@ -73,13 +73,17 @@ methods (Test)
         testCase.verifyEqual(exampleValue, "2.0.1");
     end
 
-    function callsTheNewFunctionWhereTheOldFolderIsUsedAgain(testCase)
+    function asksForARestartWhereTheOldFolderIsUsedAgain(testCase)
         % MATLAB remembers a function by its file name, and the third version goes where the first one was.
+        % installRelease leaves the session alone and asks for a restart. Here, rehash stands in for that.
         testCase.install("Example", "1.0.0", testCase.OurOldID);
         testCase.verifyEqual(exampleValue, "1.0.0");
         installRelease(testCase.makeToolbox("Example", "2.0.0", testCase.OurNewID), AskWith=@(~) true);
         testCase.verifyEqual(exampleValue, "2.0.0");
-        installRelease(testCase.makeToolbox("Example", "3.0.0", testCase.OurNewID), AskWith=@(~) true);
+        file = testCase.makeToolbox("Example", "3.0.0", testCase.OurNewID);
+        printed = evalc("installRelease(file, AskWith=@(~) true)");
+        testCase.verifySubstring(printed, "Now restart MATLAB");
+        rehash
         testCase.verifyEqual(exampleValue, "3.0.0");
     end
 

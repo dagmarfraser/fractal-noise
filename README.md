@@ -217,7 +217,7 @@ A Fourier surrogate of a record whose ends do not meet spreads the end jump acro
 
 ## Installation
 
-**Toolbox file (recommended).** Install "Fractal Noise Toolbox" from [MATLAB File Exchange (184251)](https://www.mathworks.com/matlabcentral/fileexchange/184251) through the Add-On Explorer. Or download `Fractal.Noise.Toolbox.mltbx` and `installRelease.m` from the repository's [GitHub Releases](https://github.com/dagmarfraser/fractal-noise/releases) into one folder, and run `installRelease("Fractal.Noise.Toolbox.mltbx")` there. It lists the earlier versions it finds and asks before it replaces them. After a double-click, MATLAB can keep both versions and go on using the old one. Either way also puts `external/fftnoise/` on the path.
+**Toolbox file (recommended).** Install "Fractal Noise Toolbox" from [MATLAB File Exchange (184251)](https://www.mathworks.com/matlabcentral/fileexchange/184251) through the Add-On Explorer. Or download `Fractal.Noise.Toolbox.mltbx` and `installRelease.m` from the repository's [GitHub Releases](https://github.com/dagmarfraser/fractal-noise/releases) into one folder, and run `installRelease("Fractal.Noise.Toolbox.mltbx")` there. It lists the earlier versions it finds and asks before it replaces them. After a double-click, MATLAB can keep both versions and go on using the old one. Restart MATLAB afterwards. Either way also puts `external/fftnoise/` on the path.
 
 **Source folder.** From the folder into which you cloned the repository:
 ```matlab
