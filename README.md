@@ -252,7 +252,7 @@ A test that needs a product you do not have, such as FieldTrip, is reported as f
 
 ## Citation
 
-To cite the software, use the Zenodo DOI [10.5281/zenodo.24447648](https://doi.org/10.5281/zenodo.24447648) (all versions) or [10.5281/zenodo.25564464](https://doi.org/10.5281/zenodo.25564464) (v2.1.0). [CITATION.cff](CITATION.cff) holds the details; GitHub's "Cite this repository" button reads it. [CHANGELOG.md](CHANGELOG.md) lists the releases.
+To cite the software, use the Zenodo DOI [10.5281/zenodo.24447648](https://doi.org/10.5281/zenodo.24447648) (all versions) or [10.5281/zenodo.25582523](https://doi.org/10.5281/zenodo.25582523) (v2.1.1). [CITATION.cff](CITATION.cff) holds the details; GitHub's "Cite this repository" button reads it. [CHANGELOG.md](CHANGELOG.md) lists the releases.
 
 ## Credits
 
