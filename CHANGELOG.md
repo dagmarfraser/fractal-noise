@@ -5,8 +5,8 @@
 
 ## v2.1.1 -- 2026-12-23
 
-- New `installRelease.m`, attached to the release beside the toolbox file. It uninstalls earlier versions, installs the
-  new one and checks which copy MATLAB calls. Its tests are `release/testInstallRelease.m`; they need a separate MATLAB
+- New `installRelease.m`, attached to the release beside the toolbox file. It lists the earlier versions it finds,
+  asks before it replaces them, installs the new one and checks which copy MATLAB calls. Its tests are `release/testInstallRelease.m`; they need a separate MATLAB
   setup, described there, so `runtests("tests")` does not include them.
 - The toolbox file now has the ID under which MATLAB File Exchange knows this toolbox. File Exchange refuses any other.
   MATLAB sees the new ID as another toolbox, so if you installed v2.1.0 or earlier from GitHub, use `installRelease.m` or
