@@ -3,7 +3,7 @@
 `fractalnoise` follows semantic versioning. Scripts are edited in place and git keeps the earlier versions. Up to v2.0.0, files in `validation/` and
 `release/` carried their own number (`_v001`, `_v002`, ...); entries for v2.0.0 and earlier use those names.
 
-## v2.1.0 -- 2026-12-22
+## v2.1.0 -- 2026-12-23
 
 Four results change: `f0` when it is estimated from two or more channels, `sigmaEst` of `estimateIRASA`, its estimates from a series whose mean is not zero, and which samples `harmonicTemplate` returns with `Crop=false` or `EndAnchored=false`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
 
