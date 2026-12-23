@@ -3,7 +3,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24447648.svg)](https://doi.org/10.5281/zenodo.24447648)
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=dagmarfraser/fractal-noise&file=toolbox/doc/GettingStarted.m)
 
-**Make, measure, illuminate and replicate 1/f^alpha noise in MATLAB, from the violet shallows of alpha -2 to the dizzy depths of alpha 7.**
+**Make, measure, illuminate and replicate 1/f^alpha noise in MATLAB, from the frantic noise of alpha -2 to the gentle susurrus of alpha 7.**
 
 The noise in real movement is often far steeper than the pink and brown noise most tools are built for. This toolbox:
 
