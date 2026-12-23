@@ -56,6 +56,30 @@ classdef testHarmonicContent < matlab.unittest.TestCase
             testCase.verifyEqual(info.f0, 1.2, AbsTol=0.03);
             testCase.verifyEqual(K, 3);
         end
+        function testWarnsWhenTheEstimatedF0IsAtTheBandEdge(testCase)
+            % A strong line just outside the band: the highest value inside is the nearest edge, not a peak.
+            t = (0:3000)' / 100;
+            below = sin(2 * pi * 0.79 * t);
+            [~, info] = testCase.verifyWarning(@() harmonicContent(below, 100, [], F0Band=[0.8 1.6]), "harmonicContent:f0AtBandEdge");
+            testCase.verifyEqual(info.f0, 0.8, AbsTol=0.01);
+            testCase.verifyWarning(@() harmonicTemplate(below, 100, [], 1, F0Band=[0.8 1.6]), "harmonicTemplate:f0AtBandEdge");
+            above = sin(2 * pi * 1.61 * t);
+            testCase.verifyWarning(@() harmonicContent(above, 100, [], F0Band=[0.8 1.6]), "harmonicContent:f0AtBandEdge");
+            good = testHarmonicContent.drawing(3, 61);
+            testCase.verifyWarningFree(@() harmonicContent(good, 100, [], F0Band=[0.8 1.6]));
+        end
+        function testF0IsThePeakOfTheSummedSpectrum(testCase)
+            rng(81);  t = (0:1/100:60)';  noise = 0.05 * randn(numel(t), 2);
+            % The stronger channel decides; the mean of the two peaks (1.05) would be in neither.
+            x = [2 * sin(2 * pi * 1.0 * t), sin(2 * pi * 1.1 * t)] + noise;
+            [~, info] = harmonicContent(x, 100, [], F0Band=[0.5 3]);
+            testCase.verifyEqual(info.f0, 1.0, AbsTol=0.02);
+            % A frequency both channels share wins over a slightly larger peak in one of them.
+            shared = 0.9 * sin(2 * pi * 1.5 * t);
+            x = [sin(2 * pi * 1.0 * t) + shared, sin(2 * pi * 2.0 * t) + shared] + noise;
+            [~, info] = harmonicContent(x, 100, [], F0Band=[0.5 3]);
+            testCase.verifyEqual(info.f0, 1.5, AbsTol=0.02);
+        end
         function testMonthlyUnits(testCase)
             rng(3);  t = (0:1/12:60)';  x = 5 * sin(2 * pi * t) + 1.5 * sin(4 * pi * t + 1) + randn(size(t)) * 0.3;
             testCase.verifyEqual(harmonicContent(x, 12, 1), 2);
@@ -72,8 +96,9 @@ classdef testHarmonicContent < matlab.unittest.TestCase
             testCase.verifyError(@() harmonicContent(x, 100, 49), "harmonicContent:nyquist");
         end
         function testChannelsAreAveragedNotFirstOnly(testCase)
+            rng(7);
             x1 = cumsum(randn(3001, 1)) * 0.01;                    % channel 1: no harmonic at all
-            rng(7);  x2 = testHarmonicContent.drawing(3, 91);      % channel 2: three harmonics
+            x2 = testHarmonicContent.drawing(3, 91);               % channel 2: three harmonics (91 is its own seed)
             testCase.verifyEqual(harmonicContent(x1, 100, 1.2), 1);
             testCase.verifyEqual(harmonicContent([x1 x2], 100, 1.2), 3);
         end

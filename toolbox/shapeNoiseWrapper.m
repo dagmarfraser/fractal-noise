@@ -1,38 +1,46 @@
 function [n, info] = shapeNoiseWrapper(x, fs, options)
-%SHAPENOISEWRAPPER One call from a record to a surrogate noise: optional harmonic template, then shapeNoise.
+%SHAPENOISEWRAPPER From a record to a surrogate of its noise: harmonicTemplate, then shapeNoise.
 %
-%   [n, info] = shapeNoiseWrapper(x, fs, F0=f0, K=2, AlphaBand=[lo hi])
-%   [n, info] = shapeNoiseWrapper(x, fs, F0Band=[fLow fHigh], K=1)   % f0 estimated from the record
-%   [n, info] = shapeNoiseWrapper(x, fs, AlphaBand="kinematic")      % no periodic part to remove: shapeNoise only
+%   [n, info] = shapeNoiseWrapper(x, fs, F0=f0, K=2, AlphaBand=[fLow fHigh])
+%   [n, info] = shapeNoiseWrapper(x, fs, F0Band=[fLow fHigh], K=1)   % estimate f0 from the record
+%   [n, info] = shapeNoiseWrapper(x, fs)                             % no periodic part to remove
 %
-%   Does two things in order, each documented in its own function:
-%     1. harmonicTemplate(x, fs, f0, K, Window=...) removes a periodic component, if F0 or F0Band is given;
-%     2. shapeNoise(residual, fs, Alpha, AlphaBand=...) builds the end-matched random-phase surrogate.
-%   It adds no method of its own. If you need an option that is not here, call the two functions directly.
+%   Calls two functions in order and adds no method of its own:
+%     1. harmonicTemplate removes a periodic component, if F0 or F0Band is given;
+%     2. shapeNoise makes the surrogate of what is left.
+%   For an option that is not here, call the two functions yourself.
 %
 % INPUTS:
 %   x    - Real N-by-C matrix (one column per channel) or a vector; finite.
-%   fs   - Sampling rate in cycles per unit time (any consistent unit; F0, F0Band and AlphaBand use the same unit).
-%   F0         - Name-value. Fundamental frequency, a scalar. Default [] (none).
-%   F0Band     - Name-value. [fLow fHigh]; estimate f0 from the record in this band (see harmonicTemplate).
-%                With neither F0 nor F0Band the template step is skipped and x is shaped as it is.
-%   K          - Name-value. Number of harmonics stripped. REQUIRED whenever the template step runs (F0 or F0Band given); there is
-%                no default, and a missing K is an error ("shapeNoiseWrapper:KRequired"). Choose it for your record with harmonicContent
-%                (README, "Choosing K for your data"). Not used when there is no template step.
-%   Window     - Name-value. Template window in cycles of f0 (default 4).
-%   Alpha      - Name-value. Target exponent per channel (default [] = that of the residual; see shapeNoise).
-%   AlphaBand  - Name-value. [fLow fHigh] for the exponent, or "kinematic" (default). See shapeNoise.
-%   ShapeArgs  - Name-value. Cell array of further shapeNoise name-value pairs, e.g. {"MinLength", 64}.
+%   fs   - Sampling rate in cycles per unit time (F0, F0Band and AlphaBand use the same unit).
+%   F0        - Fundamental frequency (default [], none).
+%   F0Band    - [fLow fHigh] in which to look for f0. With neither F0 nor F0Band, x is shaped as
+%               it is.
+%   K         - Number of harmonics to strip. Required with F0 or F0Band; there is no default.
+%               Choose it with harmonicContent (README, "Choosing K for your data").
+%   Window    - Template window in cycles of f0 (default 4).
+%   Alpha     - Target exponent per channel (default [], that of the residual).
+%   AlphaBand - [fLow fHigh] for the exponent, or "kinematic" (default).
+%   ShapeArgs - Cell array of further shapeNoise name-value pairs, e.g. {"MinLength", 64}.
 %
 % OUTPUTS:
-%   n    - The surrogate (info.shape.L samples per channel, see shapeNoise).
-%   info - Struct: template (harmonicTemplate info, or []), residual (what shapeNoise was given), shape (shapeNoise info).
+%   n    - The surrogate, info.shape.L samples per channel.
+%   info - Struct: template (info of harmonicTemplate, or []), residual (what shapeNoise was
+%          given) and shape (info of shapeNoise).
 %
-% The measured range in the shapeNoise help (RANGE) applies; outside it this is exploratory.
+% RANGE: see the shapeNoise help.
 %
-% ERRORS (fail loud): "shapeNoiseWrapper:KRequired" when F0 or F0Band is given without K; otherwise those of harmonicTemplate and shapeNoise.
+% ERRORS: shapeNoiseWrapper:KRequired and f0Required (K or Window without F0 or F0Band),
+%   and those of harmonicTemplate (harmonicTemplate:f0Band when F0Band has a NaN) and shapeNoise.
+%
+% EXAMPLE:
+%   t = (0:1/100:40)';
+%   x = 3*sin(2*pi*t) + 0.05*noiseXu(numel(t), 2);
+%   [n, info] = shapeNoiseWrapper(x, 100, F0=1, K=1);
 %
 % See also: harmonicContent, harmonicTemplate, shapeNoise, cetNoiseWrapper
+%
+% Toolbox: fractalnoise
 
 arguments
     x double {mustBeReal, mustBeNonempty}
@@ -40,21 +48,36 @@ arguments
     options.F0 double {mustBeScalarOrEmpty} = []
     options.F0Band (1, 2) double = [NaN NaN]
     options.K double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
-    options.Window (1, 1) double = 4
+    options.Window double {mustBeScalarOrEmpty} = []
     options.Alpha double = []
     options.AlphaBand = "kinematic"
     options.ShapeArgs (1, :) cell = {}
 end
-useTemplate = ~isempty(options.F0) || all(~isnan(options.F0Band));
+
+useTemplate = ~isempty(options.F0) || any(~isnan(options.F0Band));
+if ~useTemplate && ~(isempty(options.K) && isempty(options.Window))
+    error("shapeNoiseWrapper:f0Required", ...
+        "K or Window is given without F0 or F0Band, so there is no frequency to strip. Pass " + ...
+        "F0=f0 or F0Band=[fLow fHigh], or leave out K and Window to shape x as it is.");
+end
+if isempty(options.Window)
+    options.Window = 4;
+end
 if useTemplate && isempty(options.K)
-    error("shapeNoiseWrapper:KRequired", "K, the number of harmonics to strip, is required when F0 or F0Band is given; there is no default. " + ...
-        "Choose it for this record with harmonicContent(x, fs, f0) and pass K=..., e.g. shapeNoiseWrapper(x, fs, F0=f0, K=2).");
+    error("shapeNoiseWrapper:KRequired", ...
+        "K, the number of harmonics to strip, is required when F0 or F0Band is given; there " + ...
+        "is no default. Choose it for this record with harmonicContent(x, fs, f0) and pass " + ...
+        "K=..., e.g. shapeNoiseWrapper(x, fs, F0=f0, K=2).");
 end
+
 if useTemplate
-    [resid, ~, tinfo] = harmonicTemplate(x, fs, options.F0, options.K, F0Band=options.F0Band, Window=options.Window);
+    [resid, ~, templateInfo] = harmonicTemplate(x, fs, options.F0, options.K, ...
+        F0Band=options.F0Band, Window=options.Window);
 else
-    resid = x;  tinfo = [];
+    resid = x;
+    templateInfo = [];
 end
-[n, sinfo] = shapeNoise(resid, fs, options.Alpha, "AlphaBand", options.AlphaBand, options.ShapeArgs{:});
-info = struct("template", tinfo, "residual", resid, "shape", sinfo);
+[n, shapeInfo] = shapeNoise(resid, fs, options.Alpha, "AlphaBand", options.AlphaBand, ...
+    options.ShapeArgs{:});
+info = struct("template", templateInfo, "residual", resid, "shape", shapeInfo);
 end

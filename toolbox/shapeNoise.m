@@ -1,157 +1,164 @@
 function [n, info] = shapeNoise(resid, fs, alpha, options)
 %SHAPENOISE Surrogate noise with the amplitude spectrum of a measured residual.
 %
-%   [n, info] = shapeNoise(resid, fs, alpha) returns an end-matched
-%   random-phase surrogate of resid (the default since v2.0.0):
-%     1. Segment: the longest length L at which every channel of resid has
-%        a sub-segment whose ends meet: its wrap-around step, and each of its
-%        two wrapped second differences, is no larger than the largest step
-%        expected among the segment's own L-1 steps (L-2 second differences).
-%        That level is q(n) = chi2inv(1 - 1/n, 1), about 2 ln n, times the
-%        mean squared step: the wrap must not stand out from the segment's
-%        own steps, and no tolerance is chosen (SegmentRule "detect").
-%        Segment measures from Schreiber & Schmitz 2000, Physica D 142,
-%        Eqs. 16-17; longest-first search after the stepwise stopping of
-%        Nakamura, Small & Hirata 2006, Phys Rev E 74, 026205. Each channel
-%        takes its own best segment of that common length.
-%     2. Surrogate: |FFT(segment)| on uniformly random phases, mean removed,
-%        scaled to std(segment).
-%     3. Alpha selection: a draw is accepted when the estimateWhittleAlpha
-%        exponent of the surrogate is within AlphaTol of the target; up to
-%        MaxDraw draws per channel.
-%   The surrogate has length L, not numel(resid): a Fourier surrogate of a
-%   steep series whose ends do not meet carries the end jump as broadband
-%   leakage (Schreiber & Schmitz 2000), so the whole record cannot be
-%   matched. Whatever you add the noise to must have length L too.
-%   Under "detect" the wrap adds at most q(L-1)/(L-1) to the first-
-%   difference energy (about 4% at L 280, 1.4% at 1000, 0.5% at 3000).
+%   [n, info] = shapeNoise(resid, fs, [])      % target alpha = the segment's own (recommended)
+%   [n, info] = shapeNoise(resid, fs, alpha)   % accept draws near this slope instead (see alpha)
+%   [n, info] = shapeNoise(___, AlphaBand=[1 20], AlphaTol=0.3, MaxDraw=20, MinLength=120)
+%   [n, info] = shapeNoise(___, CheckUncovered=false)       % allow exact zeros at the ends
+%   [n, info] = shapeNoise(___, SegmentRule="budget", SegmentBudget=0.01)
+%   [n, info] = shapeNoise(___, SegmentRule="tol", FairShareTol=1)
+%   n = shapeNoise(resid, fs, alpha, Method="legacy")       % 1.x construction; warns
+%   n = shapeNoise(resid, fs, alpha, Method="legacy", PhaseSource="white")
 %
-%   Validated on real template-subtracted hand-movement residuals from
-%   several datasets: filtered velocity
-%   and acceleration noise 1.00-1.02 of the residual's (median), with alpha
-%   held by the selection step. The 1.x construction failed that check
-%   (1-27% of surrogates more than 0.5 too shallow at alpha 3-6; see
-%   validation/checkShapeNoiseEndMatched_v001.m and
-%   validation/checkShapeNoiseMechanism_v001.m).
+% METHOD (end-matched random phases, the default since v2.0.0):
+%   1. Segment. Find the longest length L at which every channel of resid has a sub-segment whose
+%      ends meet. A Fourier surrogate repeats end to end, so ends that do not meet put a jump in
+%      it, and the jump spreads over all frequencies (Schreiber & Schmitz 2000). The ends meet
+%      when the squared wrap-around step is at most q(L-1) times the segment's mean squared step,
+%      and each of the two squared wrapped second differences at most q(L-2) times their mean
+%      square. Our convention: the join may be as large as the step that about one in L of the
+%      segment's own steps would exceed. q(n) = chi2inv(1 - 1/n, 1) is that level for independent
+%      Gaussian steps (7.0, 10.8 and 12.9 for n = 120, 1000 and 3000), so it is approximate for
+%      steep noise. It follows from the length, so there is no tolerance to tune (SegmentRule
+%      "detect"). Each channel takes its own best segment of that common length.
+%   2. Surrogate. Keep the FFT amplitudes of the segment and draw every phase at random. This keeps
+%      the segment's standard deviation; the mean is zero.
+%   3. Alpha selection. Accept a draw when its exponent (estimateWhittleAlpha) is within AlphaTol
+%      of the target; make up to MaxDraw draws per channel. The estimate differs between draws
+%      although their amplitudes are the same, because the estimator differences and tapers the
+%      series, so it depends on the phases too.
 %
-%   RANGE, measured against known truth on exact references (k-fold integrated fractional Gaussian noise, no low-frequency break;
-%   fs 120, 133, 240, 300 Hz; N 1000 and 3000; band 1-20 Hz; 200 series per cell; default MinLength 120). Runs, md5s and tables:
-%   validation/rangeEvidence_v002.md (v001 holds the same runs with MinLength 32).
-%   A failure is an error or no accepted draw. Alpha is the generator's exponent, because failure follows it and not the in-band slope:
-%   alpha 3.05 has an in-band slope of only 2.35-2.61 and still fails like alpha 2.95.
-%     alpha -0.75 to 2.5   validated: at most 1.3% of series fail (3.5% in the worst configuration)
-%     alpha 2.75           8% fail (21% in the worst configuration)
-%     alpha 2.95 to 4      25-51% fail
-%     alpha 4.25 to 4.5    69-81% fail
-%     alpha 4.75           92% fail
-%     alpha 4.95 to 6.75   96-100% fail
-%   These failures are loud: "shapeNoise:noSegment" (with MinLength 120 a segment too short to estimate is no longer searched),
-%   or "shapeNoise:segmentAlpha" if the segment's exponent still cannot be estimated. Nothing is
-%   shortened further or substituted. Odd-integer alpha has no exact reference, so it has no known-truth check.
-%   Steeper series work when they have a low-frequency break or leak. noiseXu with Phi 0.99 is accepted in at least 98% of series up to an
-%   in-band slope of 4.5, 92% at 4.5-5, 81% at 5-5.5, 70% at 5.5-6 and 43% at 6-7. Two public tablet datasets, each axis alone after
-%   stripping K = 1 harmonic, AlphaBand [1 20]: 187 of 188 axes accepted (Cook et al., controls) and 690 of 718 (96.1%; Hickman et al.,
-%   placebo), 96.4% of the 611 with a residual alpha above 5 (validation/tabletSmoothing/checkRealAcceptance_v001).
-%   The exponent itself is limited by estimateWhittleAlpha: within 0.08 of the in-band slope for alpha -1.5 to 9.5, and an error when the
-%   estimate reaches AlphaBounds [-2 10] (45% of series at alpha -2, 33% at alpha 10).
-%   Random phases keep the amplitude spectrum only: non-Gaussian structure in the residual is not reproduced.
-%   Across many calls, summariseShapeNoiseBatch reports acceptance and tries, which show departures from a clean power law. Mouse data
-%   recorded with operating-system pointer smoothing on are an example of what its warning is for.
+%   The surrogate has length L, not numel(resid), and whatever you add the noise to must have
+%   length L too. Under "detect" the wrap adds at most q(L-1)/(L-1) to the energy of the first
+%   difference (3.0% at L 280, 1.1% at 1000, 0.4% at 3000).
 %
-%   TEMPLATE-SUBTRACTED DATA: pass only the part of the residual the
-%   template actually covered. A stretch left at exactly zero (an uncovered
-%   template tail) is an error here, because the segment search would
-%   otherwise take it and feed a step into the surrogate.
-%
-% SYNTAX:
-%   [n, info] = shapeNoise(resid, fs, [])          % target alpha = segment's own (recommended)
-%   [n, info] = shapeNoise(resid, fs, alpha)       % explicit target, scalar or 1-by-C
-%   [n, info] = shapeNoise(___, AlphaTol=0.3, MaxDraw=20, MinLength=120, AlphaBand=[1 20])   % band in the units of fs; "kinematic" = [1, min(20, fs/2 - 1)] Hz
-%   [n, info] = shapeNoise(___, CheckUncovered=false)                      % allow exact zeros at the ends (counts, rainfall)
-%   [n, info] = shapeNoise(___, SegmentRule="budget", SegmentBudget=0.01)   % wrap adds <= 1% derivative energy
-%   [n, info] = shapeNoise(___, SegmentRule="tol", FairShareTol=1)          % wrap <= Tol x mean terms
-%   n = shapeNoise(resid, fs, alpha, Method="legacy")                      % 1.x construction; warns
-%   n = shapeNoise(resid, fs, alpha, Method="legacy", PhaseSource="white") % legacy carriers
+%   On two public tablet datasets the velocity and acceleration noise of the surrogate is that of
+%   the segment it was built from: median ratio 1.00 (validation/tabletSmoothing/
+%   checkSurrogateDerivatives). Keeping the amplitudes makes this nearly certain, so it shows only
+%   that joining the ends does no harm. The 1.x construction made 1-27% of its surrogates more
+%   than 0.5 too shallow, on synthetic noise of alpha 3 to 6 (validation/
+%   checkShapeNoiseLegacyVsEndMatched.m and checkShapeNoiseMechanism.m).
 %
 % INPUTS:
-%   resid - Residual, real N-by-C matrix (one column per channel, e.g. the
-%           two axes of a movement) or a vector. "legacy" takes a vector.
-%   fs    - Sampling rate in cycles per unit of time: Hz for movement, per year for monthly data (fs = 12), per day for
-%           daily data. Every frequency argument (AlphaBand) is in the same unit.
-%   alpha - Target exponent for alpha selection: [] (default use: each
-%           channel's segment alpha by estimateWhittleAlpha over AlphaBand),
-%           a scalar, or 1-by-C. Under "legacy" the carrier's alpha.
-%   Method       - "endMatched" (default) or "legacy".
-%   AlphaTol     - Accept a draw when |alpha(draw) - target| <= AlphaTol (0.3). On exact references 0.3 is about 2 standard
-%                  deviations of estimateWhittleAlpha over 1-20 Hz (1.1 to 3.5 across fs 120-300 Hz and N 1000-3000). That standard deviation is measured; its size agrees with the Hann-taper variance factor of Velasco (1999), within the limits given in the estimateWhittleAlpha help. If draws
-%                  centre on the target, 20 draws then accept at least 99% of channels for any standard deviation up to 1.1, so
-%                  repeated failure points to surrogates centred away from the target. Across many calls, see summariseShapeNoiseBatch.
-%   MaxDraw      - Draws per channel before giving up (20). A channel with
-%                  no accepted draw is returned as NaN, with a warning
-%                  ("shapeNoise:noAcceptedDraw") and info.accepted false.
-%   SegmentRule  - How a segment's ends must meet:
-%                  "detect" (default) wrap step <= q(L-1) and each wrapped
-%                          second difference <= q(L-2) times the segment's
-%                          mean squared first / second difference;
-%                  "budget" the wrap adds at most SegmentBudget of the
-%                          segment's first- and second-difference energy;
-%                  "tol"    wrap step and mean wrapped second difference
-%                          <= FairShareTol times the mean terms (the rule
-%                          of the v2.0.0 drafts; stricter at long L).
-%   SegmentBudget - Energy share for "budget" (no default; required there).
-%   FairShareTol - Tolerance for "tol" (1).
-%   MinLength    - Shortest segment searched (120 samples; 32 before 2026-11-21). No segment at
-%                  or above it is an error ("shapeNoise:noSegment"); a record shorter than it is an error ("shapeNoise:short").
-%                  Below about 120 samples a segment is often too short for estimateWhittleAlpha (its DFA pre-estimate needs
-%                  100 samples after differencing). On the exact-reference grids, 120 removed every segmentAlpha failure caused
-%                  by a too-short segment; those series now end in noSegment, and failure rates rose by at most 2.6 percentage
-%                  points (validation/rangeEvidence_v002.md). Lower it only if you check the exponent yourself.
-%   AlphaBand    - [fLow fHigh] for estimateWhittleAlpha, in the units of fs (0 < fLow < fHigh < fs/2), or "kinematic"
-%                  ([1, min(20, fs/2 - 1)] Hz; on exact references at fs 120 and 133 it had less bias and scatter than 1-10 Hz,
-%                  validation/bandChoice_v001.md; at fs 100 its bias reaches about 0.1). A broad bump, a noise floor or a device
-%                  filter inside the band biases the exponent whatever the band: plot the spectrum. NOT GIVEN: the kinematic
-%                  band is used with the warning "shapeNoise:defaultAlphaBand", because it assumes Hz-scale movement
-%                  data; for any other data pass the band you mean. An invalid band is an error ("shapeNoise:alphaBand").
-%   CheckUncovered - true (default): exact-zero stretches of 3 or more samples at either end are an error
-%                  (an uncovered template stretch, "shapeNoise:zeroTail"). false: skip the check, for data with
-%                  legitimate zeros (counts, rainfall); you then own the check that no template tail is left at zero.
-%   PeakCheck    - true (default): each channel's segment goes through the estimateWhittleAlpha peak check once, which warns
-%                  "estimateWhittleAlpha:peakInBand" when a narrow peak in the band would bias the exponent this function
-%                  selects on (a harmonic left after the template: raise K). info.peakInBand and info.peakHz record it either way;
-%                  false only silences the warning.
-%   PhaseSource  - "legacy" only: "xu" (default), "white", "pinknoise",
-%                  "dsp" or a function handle @(M, fs, alpha).
+%   resid - Residual, real N-by-C matrix (one column per channel, e.g. the two axes of a
+%           movement) or a vector. Pass only the part a template covered: a stretch left at
+%           exactly zero would feed a step into the surrogate, and is an error.
+%   fs    - Sampling rate in cycles per unit of time: Hz for movement, 12 per year for monthly
+%           data. AlphaBand is in the same unit.
+%   alpha - Target exponent: [] (each channel's segment alpha), a scalar, or 1-by-C. A target you
+%           give cannot change the slope of the surrogate: the amplitudes come from the segment, so
+%           the target only decides which draws are accepted. One far from the segment's own slope
+%           rejects all MaxDraw draws, and that channel comes back NaN with a warning. Under
+%           "legacy" alpha is the exponent of the carrier.
+%   Method         - "endMatched" (default) or "legacy".
+%   AlphaBand      - [fLow fHigh] for estimateWhittleAlpha, 0 < fLow < fHigh < fs/2, or
+%                    "kinematic" = [1, min(20, fs/2 - 1)] Hz, chosen for hand movement
+%                    (validation/bandChoice.md). If you give no band the kinematic one is used
+%                    with a warning, because it assumes movement data in Hz. A broad bump, a
+%                    noise floor or a device filter inside the band biases the exponent: plot
+%                    the spectrum.
+%   AlphaTol       - Accept a draw when |alpha(draw) - target| <= AlphaTol (0.3, about 2 standard
+%                    deviations of the estimate; validation/reportToleranceTable.py).
+%   MaxDraw        - Draws per channel before giving up (20). A channel with no accepted draw is
+%                    returned as NaN, with a warning and info.accepted false.
+%   MinLength      - Shortest segment searched (120 samples). Shorter segments are often too
+%                    short for estimateWhittleAlpha; lower it only if you check the exponent
+%                    yourself (validation/rangeEvidence.md).
+%   SegmentRule    - How a segment's ends must meet:
+%                    "detect" (default) wrap step <= q(L-1), and each wrapped second difference
+%                             <= q(L-2), times the segment's mean squared difference;
+%                    "budget" the wrap adds at most SegmentBudget of the segment's first- and
+%                             second-difference energy;
+%                    "tol"    wrap step and mean wrapped second difference <= FairShareTol times
+%                             the mean terms (the v2.0.0 drafts; stricter at long L).
+%                    "detect" is preferred because it treats a join like any other step at every
+%                    length. "tol" at 1 refuses about a third of ordinary steps, so segments come
+%                    out shorter than they need to be. "budget" changes with length: at 1% it allows
+%                    a step of 1.1 RMS steps at 120 samples and 5.5 at 3000, against 2.6 and 3.6 for
+%                    "detect" (independent Gaussian steps; validation/compareSegmentRules.m).
+%   SegmentBudget  - Energy share for "budget", in (0, 1). Required there; no default.
+%   FairShareTol   - Tolerance for "tol" (1).
+%   CheckUncovered - true (default): 3 or more exact zeros at either end of a channel are an error.
+%                    Zeros in the middle are not looked for. false: skip the check, for data with
+%                    legitimate zeros (counts, rainfall).
+%   PeakCheck      - true (default): warn when a narrow peak in the band would bias the exponent
+%                    of a segment (a harmonic left after the template: raise K). Runs once per
+%                    channel. false only silences the warning.
+%   PhaseSource    - "legacy" only: "xu" (default), "white", "pinknoise", "dsp" or a function
+%                    handle @(M, fs, alpha).
 %
 % OUTPUTS:
-%   n    - L-by-C surrogate ("endMatched"), or numel(resid)-by-1 ("legacy").
-%   info - "endMatched": AlphaBand (the [fLow fHigh] actually used), SegmentRule, i0, i1 (1-by-C segment start and end
-%          in resid; compare a surrogate with resid(i0:i1), the segment it was built from, not the whole record), L, Lfrac (L/N), cJump, cSlip, cSlipMax (squared wrap
-%          step, mean and larger wrapped second difference, over the
-%          segment's mean terms; 1-by-C), qJ, qS (the "detect" levels at L),
-%          alphaTarget, nDraw, accepted, dAlpha, nEstFail (draws whose alpha
-%          estimate errored, counted as rejected and warned about as
-%          "shapeNoise:estimateFailed"; 1-by-C), peakInBand, peakHz (1-by-C: the
-%          estimateWhittleAlpha peak check on each channel's segment, which warns
-%          "estimateWhittleAlpha:peakInBand" once per channel; PeakCheck=false turns it
-%          off). "legacy": Method only.
+%   n    - L-by-C surrogate, or numel(resid)-by-1 under "legacy".
+%   info - Struct (under "legacy" it holds Method only). Per channel unless stated:
+%          i0, i1       first and last sample of the segment in resid. Compare a surrogate with
+%                       resid(i0:i1), not with the whole record.
+%          L, Lfrac     segment length, and L/N (scalars)
+%          alphaTarget  target exponent
+%          accepted     true when a draw was accepted
+%          nDraw        draws made
+%          dAlpha       exponent of the accepted draw minus the target
+%          nEstFail     draws whose exponent could not be estimated (counted as rejected)
+%          peakInBand, peakHz   result of the peak check
+%          cJump        squared wrap step over the segment's mean squared step
+%          cSlip, cSlipMax      mean and larger squared wrapped second difference over the
+%                       segment's mean squared second difference
+%          qJ, qS       the "detect" levels q(L-1) and q(L-2) (scalars)
+%          Method, SegmentRule, AlphaBand   as used
 %
-% NOTES ON SCOPE (read before using it outside movement data):
-%   VALIDATED RANGE. See RANGE above. Known-truth checks cover fs 120-300 Hz and N 1000 and 3000 with the 1-20 Hz band. Long records
-%     (N of 10^4 or more), other bands and non-Hz units have no known-truth check; look at the surrogate against your data
-%     (info.dAlpha, info.Lfrac, a spectrum plot) before relying on it.
-%   CHANNELS. Each channel gets its own independent random phases, so the surrogate keeps each channel's amplitude spectrum and
-%     length L but NOT any coherence or correlation between channels. That is intended for the x and y noise of a movement; it is
-%     not a multivariate surrogate.
-%   COST. The segment search tries lengths from N downwards and stops at the first length that works, with vector work of size
-%     N - L + 1 per length: fast when the full record nearly matches, up to O(N^2) when only short segments match (steep alpha,
-%     large N). Long, steep records can be slow.
+% RANGE, measured on break-free noise of known exponent (validation/rangeEvidence.md):
+%     alpha -0.75 to 2.5   validated: at most 1.3% of series fail
+%     alpha 2.75           8% fail
+%     alpha 2.95 to 4      25-51% fail
+%     alpha 4.25 to 4.75   69-92% fail
+%     alpha 4.95 to 6.75   96-100% fail
+%   A failure is an error, or a channel returned as NaN with a warning; it never comes back as
+%   noise. Steeper series work when they have a low-frequency break or leak, as movement
+%   recordings do: two public tablet datasets, each axis alone with AlphaBand [1 20], gave a
+%   surrogate for 188 of 188 axes and 694 of 718 (medians of 300 repeats; ranges 187-188 and
+%   685-700; validation/tabletSmoothing/checkRealAcceptance).
+%   These checks cover fs 120-300 Hz, N 1000 and 3000 and the band 1-20 Hz. For longer records,
+%   other bands or other units, compare the surrogate with your data before relying on it.
 %
-% LEGACY ("legacy", the 1.x behaviour, bit for bit):
-%   F = |FFT(resid)| .* exp(1i*angle(FFT(carrier))), n = real(ifft(F))
-%   rescaled to std(resid). The carrier's phases decide whether the
-%   surrogate stays steep; at alpha 3-6 a tail of surrogates comes out
-%   shallow. Kept only to reproduce earlier results; warns on every call
-%   ("shapeNoise:legacyConstruction").
+% LIMITS:
+%   - All draws have exactly the segment's amplitudes, so they vary less than independent
+%     repeats of the noise would.
+%   - The join is tested for position and slope only. A jump in acceleration can pass, which matters
+%     if you use the noise for jerk.
+%   - Only the amplitude spectrum is kept: non-Gaussian structure is not reproduced.
+%   - Channels get independent phases, so coherence between channels is not kept.
+%   - Only the two ends of each channel are checked for runs of exact zeros. A stretch in the middle
+%     that the template did not cover is not detected.
+%   - Failures are not random. On break-free noise steeper series fail more often (see RANGE), so
+%     dropping failed recordings can leave a shallower sample. Report the failures per group when
+%     you compare groups.
+%   - The segment search costs up to O(N^2) when only short segments match (steep, long records).
+%   - Across many calls, summariseShapeNoiseBatch shows departures from a clean power law.
+%
+% LEGACY: Method="legacy" is the 1.x construction, bit for bit: the residual's FFT amplitudes on
+%   the phases of a carrier noise. At alpha 3-6 some surrogates come out too shallow. Kept only to
+%   reproduce earlier results; warns on every call.
+%
+% ERRORS: shapeNoise:nonFinite, zeroTail, constant, short (record shorter than MinLength),
+%   noSegment, segmentAlpha, alphaBand, alphaSize, alphaNotFinite, segmentBudget,
+%   phaseSourceLegacyOnly. Only under Method="legacy": legacyVector, legacyAlpha, InvalidCarrier,
+%   PinknoiseUnavailable, DspUnavailable, UnknownPhaseSource.
+% WARNINGS: shapeNoise:defaultAlphaBand, noAcceptedDraw, estimateFailed, legacyConstruction, and
+%   estimateWhittleAlpha:peakInBand and peakCheckIncomplete (a segment has too few frequencies in
+%   the band for the whole peak check). Only under Method="legacy": PinknoiseAlphaMismatch and
+%   DspAlphaClamped. peakCheckNotRun: you gave alpha, and the exponent of a segment could not be
+%   estimated, so it was not checked for peaks either (info.peakInBand is false).
+%
+% EXAMPLE:
+%   resid = noiseXu(3000, 2, 1, 100);
+%   [n, info] = shapeNoise(resid, 100, [], AlphaBand=[1 20]);
+%
+% REFERENCES:
+%   Schreiber, T., & Schmitz, A. (2000). Surrogate time series. Physica D, 142, 346-382
+%     (segment measures adapted from Eqs. 16-17: these divide by the total variance and compare the
+%     two end slopes once; here the divisor is the mean squared step, each side of the join is
+%     tested, and there is a limit).
+%   Nakamura, T., Small, M., & Hirata, Y. (2006). Testing for nonlinearity in irregular
+%     fluctuations with long-term trends. Physical Review E, 74, 026205 (longest-first search).
 %
 % See also: estimateWhittleAlpha, noiseXu, estimateIRASA, summariseShapeNoiseBatch
 %
@@ -161,13 +168,16 @@ arguments
     resid double {mustBeReal}
     fs (1, 1) double {mustBePositive}
     alpha double = []
-    options.Method (1, 1) string {mustBeMember(options.Method, ["endMatched", "legacy"])} = "endMatched"
+    options.Method (1, 1) string ...
+        {mustBeMember(options.Method, ["endMatched", "legacy"])} = "endMatched"
     options.AlphaTol (1, 1) double {mustBePositive} = 0.3
     options.MaxDraw (1, 1) double {mustBeInteger, mustBePositive} = 20
-    options.SegmentRule (1, 1) string {mustBeMember(options.SegmentRule, ["detect", "budget", "tol"])} = "detect"
+    options.SegmentRule (1, 1) string ...
+        {mustBeMember(options.SegmentRule, ["detect", "budget", "tol"])} = "detect"
     options.SegmentBudget double = []
     options.FairShareTol (1, 1) double {mustBePositive} = 1
-    options.MinLength (1, 1) double {mustBeInteger, mustBeGreaterThanOrEqual(options.MinLength, 5)} = 120
+    options.MinLength (1, 1) double ...
+        {mustBeInteger, mustBeGreaterThanOrEqual(options.MinLength, 5)} = 120
     options.AlphaBand = [NaN NaN]
     options.CheckUncovered (1, 1) logical = true
     options.PeakCheck (1, 1) logical = true
@@ -175,237 +185,421 @@ arguments
 end
 
 if options.Method == "legacy"
-    warning("shapeNoise:legacyConstruction", ...
-        "Method=""legacy"" is the 1.x construction: at alpha 3-6 a tail of surrogates comes out more than 0.5 " + ...
-        "too shallow. It is kept only to reproduce earlier results.");
-    if ~isvector(resid) || isempty(resid)
-        error("shapeNoise:legacyVector", "Method=""legacy"" takes a non-empty vector residual.");
-    end
-    if ~isscalar(alpha), error("shapeNoise:legacyAlpha", "Method=""legacy"" needs a scalar carrier alpha."); end
-    ps = options.PhaseSource;
-    if (isstring(ps) || ischar(ps)) && string(ps) == "", ps = "xu"; end
-    n = legacyShape(resid(:), fs, alpha, ps);
+    n = legacySurrogate(resid, fs, alpha, options.PhaseSource);
     info = struct("Method", "legacy");
     return
 end
 
-if ~(isstring(options.PhaseSource) || ischar(options.PhaseSource)) || string(options.PhaseSource) ~= ""
+%% Check the inputs
+phaseSourceIsText = isstring(options.PhaseSource) || ischar(options.PhaseSource);
+if ~phaseSourceIsText || string(options.PhaseSource) ~= ""
     error("shapeNoise:phaseSourceLegacyOnly", ...
-        "PhaseSource applies only to Method=""legacy""; the end-matched surrogate uses uniformly random phases.");
+        "PhaseSource applies only to Method=""legacy""; the end-matched surrogate uses " + ...
+        "uniformly random phases.");
 end
-if isvector(resid), resid = resid(:); end
-[N, C] = size(resid);
-if any(~isfinite(resid), "all"), error("shapeNoise:nonFinite", "resid contains NaN or Inf."); end
+if isvector(resid)
+    resid = resid(:);
+end
+if any(~isfinite(resid), "all")
+    error("shapeNoise:nonFinite", "resid contains NaN or Inf.");
+end
 band = resolveAlphaBand(options.AlphaBand, fs);
-if options.CheckUncovered, checkZeroTail(resid); end
-if any(std(resid, 0, 1) == 0), error("shapeNoise:constant", "a channel of resid is constant."); end
+if options.CheckUncovered
+    checkUncoveredEnds(resid);
+end
+if any(std(resid, 0, 1) == 0)                % exactly zero: every sample is equal
+    error("shapeNoise:constant", "a channel of resid is constant.");
+end
+if options.SegmentRule == "budget"
+    checkSegmentBudget(options.SegmentBudget);
+end
 
-if options.SegmentRule == "budget" && ~(isscalar(options.SegmentBudget) && options.SegmentBudget > 0 && options.SegmentBudget < 1)
-    error("shapeNoise:segmentBudget", "SegmentRule=""budget"" needs a SegmentBudget in (0, 1).");
+%% 1. Segment
+[firstSample, lastSample, segment] = findEndMatchedSegments(resid, options);
+[nSamples, nChannels] = size(resid);
+sources = NaN(segment.L, nChannels);
+for ch = 1:nChannels
+    sources(:, ch) = resid(firstSample(ch):lastSample(ch), ch);
 end
-[i0, i1, seg] = endMatchedSegments(resid, options.SegmentRule, options.FairShareTol, options.SegmentBudget, options.MinLength);
-L = seg.L;
-peakInBand = false(1, C);  peakHz = NaN(1, C);   % the estimateWhittleAlpha peak check, run once per channel on its segment
-if isempty(alpha)
-    target = NaN(1, C);
-    for ch = 1:C
-        try
-            [target(ch), ~, segInfo] = estimateWhittleAlpha(resid(i0(ch):i1(ch), ch), fs, band(1), band(2), PeakCheck=options.PeakCheck);
-            [peakInBand(ch), peakHz(ch)] = peakFlag(segInfo);
-        catch cause
-            err = MException("shapeNoise:segmentAlpha", ...
-                "channel %d: the exponent of the end-matched segment (L = %d of %d samples) could not be estimated: %s", ...
-                ch, L, N, cause.message);
-            throw(addCause(err, cause));
-        end
-    end
-else
-    for ch = 1:C   % a given target: the segment is estimated only for the peak check; a failure here is left to the draws
-        try
-            [~, ~, segInfo] = estimateWhittleAlpha(resid(i0(ch):i1(ch), ch), fs, band(1), band(2), PeakCheck=options.PeakCheck);
-            [peakInBand(ch), peakHz(ch)] = peakFlag(segInfo);
-        catch
-        end
-    end
-end
-if isempty(alpha)
-    % target estimated from the segment above
-elseif isscalar(alpha)
-    target = repmat(alpha, 1, C);
-elseif numel(alpha) == C
-    target = alpha(:)';
-else
-    error("shapeNoise:alphaSize", "alpha must be [], a scalar, or one value per channel (%d).", C);
-end
-if any(~isfinite(target)), error("shapeNoise:alphaNotFinite", "target alpha is not finite."); end
 
-n = NaN(L, C);  nDraw = zeros(1, C);  accepted = false(1, C);  dAlpha = NaN(1, C);  nEstFail = zeros(1, C);  estMsg = "";
-for ch = 1:C
-    [n(:, ch), nDraw(ch), accepted(ch), dAlpha(ch), nEstFail(ch), m] = drawEndMatched(resid(i0(ch):i1(ch), ch), ...
-        target(ch), fs, band, options.AlphaTol, options.MaxDraw);
-    if m ~= "", estMsg = m; end
+%% 2. Target exponent and peak check, once per channel, on its segment
+[segmentAlpha, peakInBand, peakHz] = measureSegments(sources, nSamples, fs, band, ...
+    options.PeakCheck, alpha);
+target = chooseTarget(alpha, segmentAlpha);
+
+%% 3. Draw surrogates until one has the target exponent
+n = NaN(segment.L, nChannels);
+nDraw = zeros(1, nChannels);
+accepted = false(1, nChannels);
+dAlpha = NaN(1, nChannels);
+nEstFail = zeros(1, nChannels);
+lastFailure = "";
+for ch = 1:nChannels
+    draw = drawUntilAccepted(sources(:, ch), target(ch), fs, band, ...
+        options.AlphaTol, options.MaxDraw);
+    n(:, ch) = draw.surrogate;
+    nDraw(ch) = draw.nDraw;
+    accepted(ch) = draw.accepted;
+    dAlpha(ch) = draw.dAlpha;
+    nEstFail(ch) = draw.nEstFail;
+    if draw.failure ~= ""
+        lastFailure = draw.failure;
+    end
 end
+
+%% Report
 if ~all(accepted)
     warning("shapeNoise:noAcceptedDraw", ...
-        "No draw within AlphaTol = %.2f of the target in MaxDraw = %d tries for channel(s) %s; returned as NaN.", ...
+        "No draw within AlphaTol = %.2f of the target in MaxDraw = %d tries for " + ...
+        "channel(s) %s; returned as NaN.", ...
         options.AlphaTol, options.MaxDraw, mat2str(find(~accepted)));
 end
-info = struct("Method", "endMatched", "SegmentRule", seg.rule, "i0", i0, "i1", i1, "L", L, "Lfrac", L / N, ...
-    "cJump", seg.cJump, "cSlip", seg.cSlip, "cSlipMax", seg.cSlipMax, "qJ", seg.qJ, "qS", seg.qS, "alphaTarget", target, "nDraw", nDraw, "accepted", accepted, "dAlpha", dAlpha, "nEstFail", nEstFail, "AlphaBand", band, ...
-    "peakInBand", peakInBand, "peakHz", peakHz);
 if any(nEstFail > 0)
     warning("shapeNoise:estimateFailed", ...
-        "estimateWhittleAlpha failed on %d draw(s) (counted as rejected; info.nEstFail). Last message: %s", ...
-        sum(nEstFail), estMsg);
+        "estimateWhittleAlpha failed on %d draw(s) (counted as rejected; info.nEstFail). " + ...
+        "Last message: %s", sum(nEstFail), lastFailure);
 end
+info = struct( ...
+    "Method", "endMatched", ...
+    "SegmentRule", options.SegmentRule, ...
+    "i0", firstSample, ...
+    "i1", lastSample, ...
+    "L", segment.L, ...
+    "Lfrac", segment.L / nSamples, ...
+    "cJump", segment.cJump, ...
+    "cSlip", segment.cSlip, ...
+    "cSlipMax", segment.cSlipMax, ...
+    "qJ", segment.qJ, ...
+    "qS", segment.qS, ...
+    "alphaTarget", target, ...
+    "nDraw", nDraw, ...
+    "accepted", accepted, ...
+    "dAlpha", dAlpha, ...
+    "nEstFail", nEstFail, ...
+    "AlphaBand", band, ...
+    "peakInBand", peakInBand, ...
+    "peakHz", peakHz);
 end
 
-function band = resolveAlphaBand(ab, fs)
-% AlphaBand: [fLow fHigh] in the units of fs, or "kinematic" (= [1, min(20, fs/2 - 1)] Hz, the band validated on hand movement),
-% or not supplied: the kinematic band WITH A WARNING, because it assumes Hz-scale movement data.
-kin = @() [1, min(20, fs/2 - 1)];
-if isstring(ab) || ischar(ab)
-    if string(ab) ~= "kinematic"
-        error("shapeNoise:alphaBand", "AlphaBand must be a [fLow fHigh] pair or ""kinematic"", got ""%s"".", string(ab));
+%% ------------------------------------------------------------------ checks
+
+function band = resolveAlphaBand(requested, fs)
+%RESOLVEALPHABAND The [fLow fHigh] to use, from a pair, "kinematic" or nothing.
+%   Nothing given means the kinematic band with a warning, because it assumes data in Hz.
+kinematicBand = [1, min(20, fs/2 - 1)];
+isPair = isnumeric(requested) && numel(requested) == 2;
+
+if isstring(requested) || ischar(requested)
+    if string(requested) ~= "kinematic"
+        error("shapeNoise:alphaBand", ...
+            "AlphaBand must be a [fLow fHigh] pair or ""kinematic"", got ""%s"".", ...
+            string(requested));
     end
-    band = kin();
-elseif isnumeric(ab) && numel(ab) == 2 && all(isnan(ab))
-    band = kin();
+    band = kinematicBand;
+elseif isPair && all(isnan(requested))
+    band = kinematicBand;
     warning("shapeNoise:defaultAlphaBand", ...
-        "AlphaBand not given: using the kinematic default [%g %g] (the band validated on hand-movement residuals, fs in Hz). " + ...
-        "For other data pass AlphaBand=[fLow fHigh] in the units of fs, or AlphaBand=""kinematic"" to silence this warning.", band(1), band(2));
-elseif isnumeric(ab) && numel(ab) == 2 && all(isfinite(ab)) && ab(1) > 0 && ab(2) > ab(1)
-    band = double(ab(:)');
+        "AlphaBand not given: using the kinematic default [%g %g] (the band validated on " + ...
+        "hand-movement residuals, fs in Hz). For other data pass AlphaBand=[fLow fHigh] in " + ...
+        "the units of fs, or AlphaBand=""kinematic"" to silence this warning.", ...
+        band(1), band(2));
+elseif isPair && all(isfinite(requested)) && requested(1) > 0 && requested(2) > requested(1)
+    band = double(requested(:)');
 else
-    error("shapeNoise:alphaBand", "AlphaBand must be [fLow fHigh] with 0 < fLow < fHigh, or ""kinematic"".");
+    error("shapeNoise:alphaBand", ...
+        "AlphaBand must be [fLow fHigh] with 0 < fLow < fHigh, or ""kinematic"".");
 end
+
 if band(2) >= fs/2 || band(2) <= band(1)
     error("shapeNoise:alphaBand", ...
-        "The alpha band [%g %g] is invalid for fs = %g (needs fLow < fHigh < fs/2). The kinematic default assumes fs of several tens of Hz; pass AlphaBand for other data.", ...
+        "The alpha band [%g %g] is invalid for fs = %g (needs fLow < fHigh < fs/2). The " + ...
+        "kinematic default assumes fs of several tens of Hz; pass AlphaBand for other data.", ...
         band(1), band(2), fs);
 end
 end
 
-function checkZeroTail(S)
-% An exact-zero run at either end is an uncovered template stretch, not noise.
-for ch = 1:size(S, 2)
-    x = S(:, ch);
-    nz = find(x ~= 0);
-    if isempty(nz), continue, end
-    lead = nz(1) - 1;  trail = numel(x) - nz(end);
-    if lead >= 3 || trail >= 3
+function checkUncoveredEnds(resid)
+%CHECKUNCOVEREDENDS Error when a channel starts or ends with a run of exact zeros.
+%   Such a run is a stretch the template did not cover, not noise.
+longestAllowed = 2;
+for ch = 1:size(resid, 2)
+    nonZero = find(resid(:, ch) ~= 0);
+    if isempty(nonZero)
+        continue                             % an all-zero channel is caught as constant
+    end
+    nLeading = nonZero(1) - 1;
+    nTrailing = size(resid, 1) - nonZero(end);
+    if nLeading > longestAllowed || nTrailing > longestAllowed
         error("shapeNoise:zeroTail", ...
-            "channel %d has %d leading and %d trailing samples of exactly zero (an uncovered template stretch?). " + ...
-            "Pass only the covered residual.", ch, lead, trail);
+            "channel %d has %d leading and %d trailing samples of exactly zero (an " + ...
+            "uncovered template stretch?). Pass only the covered residual.", ...
+            ch, nLeading, nTrailing);
     end
 end
 end
 
-function [i0, i1, info] = endMatchedSegments(S, rule, tol, budget, minLength)
-% Rules "detect", "budget", "tol"; chi2inv(1 - p, 1) written as 2*erfcinv(p)^2 (base MATLAB).
-[N, C] = size(S);
-if N < minLength
-    error("shapeNoise:short", "resid has %d samples, fewer than MinLength %d.", N, minLength);
+function checkSegmentBudget(budget)
+%CHECKSEGMENTBUDGET Error unless SegmentBudget is one number in (0, 1).
+isValid = isscalar(budget) && budget > 0 && budget < 1;
+if ~isValid
+    error("shapeNoise:segmentBudget", ...
+        "SegmentRule=""budget"" needs a SegmentBudget in (0, 1).");
 end
-e1 = [zeros(1, C); cumsum(diff(S).^2)];  e2 = [zeros(1, C); cumsum(diff(S, 2).^2)];
-q = @(n) 2 * erfcinv(1 / n)^2;
-i0 = NaN(1, C);  i1 = NaN(1, C);
-for L = N:-1:minLength
-    a = (1:N - L + 1)';  b = a + L - 1;
-    m1 = (e1(b, :) - e1(a, :)) / (L - 1);  m2 = (e2(b - 1, :) - e2(a, :)) / (L - 2);
-    cj = (S(a, :) - S(b, :)).^2 ./ m1;
-    w1 = (S(a + 1, :) - 2 * S(a, :) + S(b, :)).^2;  w2 = (S(a, :) - 2 * S(b, :) + S(b - 1, :)).^2;
-    switch rule
-        case "tol",    c = max(cj / tol, (w1 + w2) / 2 ./ m2 / tol);
-        case "budget", c = max(cj / (budget * (L - 1)), (w1 + w2) / 2 ./ m2 / (budget * (L - 2) / 2));
-        case "detect", c = max(cj / q(L - 1), max(w1, w2) ./ m2 / q(L - 2));
+end
+
+%% ----------------------------------------------------------- 1. the segment
+
+function [firstSample, lastSample, segment] = findEndMatchedSegments(resid, options)
+%FINDENDMATCHEDSEGMENTS Longest common length at which every channel has a segment whose ends meet.
+%   Tries every length from the whole record down to MinLength, and every start at each length,
+%   and stops at the first length that works for all channels. The longest one wins even if a
+%   shorter one joins better, because length gives finer frequency resolution.
+[nSamples, nChannels] = size(resid);
+if nSamples < options.MinLength
+    error("shapeNoise:short", "resid has %d samples, fewer than MinLength %d.", ...
+        nSamples, options.MinLength);
+end
+
+% Running sums, so the mean squared difference of any segment is one subtraction
+stepEnergy = [zeros(1, nChannels); cumsum(diff(resid).^2)];
+curveEnergy = [zeros(1, nChannels); cumsum(diff(resid, 2).^2)];
+
+firstSample = NaN(1, nChannels);
+lastSample = NaN(1, nChannels);
+for L = nSamples:-1:options.MinLength
+    first = (1:nSamples - L + 1)';           % every possible start at this length
+    last = first + L - 1;
+    meanStep = (stepEnergy(last, :) - stepEnergy(first, :)) / (L - 1);
+    meanCurve = (curveEnergy(last - 1, :) - curveEnergy(first, :)) / (L - 2);
+
+    % Squared differences across the wrap, where the last sample is followed by the first
+    wrapStep = (resid(first, :) - resid(last, :)).^2;
+    wrapCurveAtStart = (resid(first + 1, :) - 2 * resid(first, :) + resid(last, :)).^2;
+    wrapCurveAtEnd = (resid(first, :) - 2 * resid(last, :) + resid(last - 1, :)).^2;
+
+    mismatch = endMismatch(wrapStep ./ meanStep, wrapCurveAtStart, wrapCurveAtEnd, ...
+        meanCurve, L, options);
+    mismatch(~isfinite(mismatch)) = Inf;     % a flat segment has no differences to compare with
+    [smallest, best] = min(mismatch, [], 1);
+    if all(smallest <= 1)
+        firstSample = first(best)';
+        lastSample = last(best)';
+        break
     end
-    c(~isfinite(c)) = Inf;
-    [cMin, k] = min(c, [], 1);
-    if all(cMin <= 1), i0 = a(k)';  i1 = b(k)';  break, end
 end
-if any(isnan(i0))
-    error("shapeNoise:noSegment", "no length of %d or more samples has an end-matched segment in all %d channels (SegmentRule ""%s"").", ...
-        minLength, C, rule);
+if any(isnan(firstSample))
+    error("shapeNoise:noSegment", ...
+        "no length of %d or more samples has an end-matched segment in all %d channels " + ...
+        "(SegmentRule ""%s"").", options.MinLength, nChannels, options.SegmentRule);
 end
-L = i1(1) - i0(1) + 1;
-info = struct("L", L, "rule", rule, "qJ", NaN, "qS", NaN, "cJump", NaN(1, C), "cSlip", NaN(1, C), "cSlipMax", NaN(1, C));
-if rule == "detect", info.qJ = q(L - 1);  info.qS = q(L - 2); end
-for ch = 1:C
-    G = S(i0(ch):i1(ch), ch);  m2c = mean(diff(G, 2).^2);
-    v1 = (G(2) - 2 * G(1) + G(end))^2;  v2 = (G(1) - 2 * G(end) + G(end - 1))^2;
-    info.cJump(ch) = (G(1) - G(end))^2 / mean(diff(G).^2);
-    info.cSlip(ch) = (v1 + v2) / 2 / m2c;  info.cSlipMax(ch) = max(v1, v2) / m2c;
+segment = describeSegments(resid, firstSample, lastSample, options.SegmentRule);
+end
+
+function mismatch = endMismatch(stepRatio, curveAtStart, curveAtEnd, meanCurve, L, options)
+%ENDMISMATCH How badly the ends meet, scaled so that 1 is the most the chosen rule allows.
+switch options.SegmentRule
+    case "detect"
+        stepPart = stepRatio / largestExpected(L - 1);
+        curvePart = max(curveAtStart, curveAtEnd) ./ meanCurve / largestExpected(L - 2);
+    case "budget"
+        budget = options.SegmentBudget;
+        stepPart = stepRatio / (budget * (L - 1));
+        curvePart = (curveAtStart + curveAtEnd) / 2 ./ meanCurve / (budget * (L - 2) / 2);
+    case "tol"
+        stepPart = stepRatio / options.FairShareTol;
+        curvePart = (curveAtStart + curveAtEnd) / 2 ./ meanCurve / options.FairShareTol;
+    otherwise
+        % Not reached: the arguments block allows only the three rules above
+end
+mismatch = max(stepPart, curvePart);
+end
+
+function level = largestExpected(n)
+%LARGESTEXPECTED Level q(n) that, on average, one of n squared independent Gaussian steps exceeds.
+%   In units of the mean squared step: chi2inv(1 - 1/n, 1), written with base MATLAB only.
+level = 2 * erfcinv(1 / n)^2;
+end
+
+function segment = describeSegments(resid, firstSample, lastSample, rule)
+%DESCRIBESEGMENTS End measures of the chosen segments, for info.
+nChannels = numel(firstSample);
+L = lastSample(1) - firstSample(1) + 1;
+segment = struct("L", L, "qJ", NaN, "qS", NaN, ...
+    "cJump", NaN(1, nChannels), "cSlip", NaN(1, nChannels), "cSlipMax", NaN(1, nChannels));
+if rule == "detect"
+    segment.qJ = largestExpected(L - 1);
+    segment.qS = largestExpected(L - 2);
+end
+for ch = 1:nChannels
+    x = resid(firstSample(ch):lastSample(ch), ch);
+    meanStep = mean(diff(x).^2);
+    meanCurve = mean(diff(x, 2).^2);
+    curveAtStart = (x(2) - 2 * x(1) + x(end))^2;
+    curveAtEnd = (x(1) - 2 * x(end) + x(end - 1))^2;
+    segment.cJump(ch) = (x(1) - x(end))^2 / meanStep;
+    segment.cSlip(ch) = (curveAtStart + curveAtEnd) / 2 / meanCurve;
+    segment.cSlipMax(ch) = max(curveAtStart, curveAtEnd) / meanCurve;
 end
 end
 
-function [flag, hz] = peakFlag(info)
-% The estimateWhittleAlpha peak check's verdict on one segment.
-flag = info.peakRatio > info.peakThreshold;  hz = NaN;
-if flag, hz = info.peakHz; end
-end
+%% ------------------------------------------------------------ 2. the target
 
-function [u, k, ok, dA, nFail, msg] = drawEndMatched(ref, aRef, fs, band, tol, maxDraw)
-% One axis: random-phase draws from the segment, kept when estimateWhittleAlpha matches.
-L = numel(ref);  A = abs(fft(ref - mean(ref)));  h = floor((L - 1) / 2);  sR = std(ref);  ok = false;  dA = NaN;  nFail = 0;  msg = "";
-for k = 1:maxDraw
-    Z = zeros(L, 1);  Z(2:h + 1) = A(2:h + 1) .* exp(2i * pi * rand(h, 1));  Z(L:-1:L - h + 1) = conj(Z(2:h + 1));
-    if mod(L, 2) == 0, Z(L/2 + 1) = A(L/2 + 1) * sign(randn); end
-    u = real(ifft(Z));  u = u - mean(u);  u = u / std(u) * sR;
-    d = NaN;
+function [segmentAlpha, peakInBand, peakHz] = measureSegments(sources, nSamples, fs, band, ...
+    peakCheck, alpha)
+%MEASURESEGMENTS Exponent of each segment (one per column of sources), and the peak check.
+%   With alpha = [] the segment's exponent becomes the target, so a segment that cannot be
+%   estimated is an error. With a given alpha only the peak check is needed, and a segment that
+%   cannot be estimated gives a warning, because the check did not run.
+[L, nChannels] = size(sources);
+segmentAlpha = NaN(1, nChannels);
+peakInBand = false(1, nChannels);
+peakHz = NaN(1, nChannels);
+for ch = 1:nChannels
     try
-        d = estimateWhittleAlpha(u, fs, band(1), band(2), PeakCheck=false) - aRef;   % checked once, on the segment
-    catch err
-        nFail = nFail + 1;  msg = string(err.message);   % rejected draw, reported by the caller
+        [segmentAlpha(ch), ~, whittle] = estimateWhittleAlpha(sources(:, ch), fs, ...
+            band(1), band(2), PeakCheck=peakCheck);
+        if whittle.peakRatio > whittle.peakThreshold
+            peakInBand(ch) = true;
+            peakHz(ch) = whittle.peakHz;
+        end
+    catch cause
+        if isempty(alpha)
+            failure = MException("shapeNoise:segmentAlpha", ...
+                "channel %d: the exponent of the end-matched segment (L = %d of %d samples) " + ...
+                "could not be estimated: %s", ch, L, nSamples, cause.message);
+            throw(addCause(failure, cause));
+        elseif peakCheck
+            warning("shapeNoise:peakCheckNotRun", ...
+                "channel %d: the end-matched segment was not checked for peaks, because its " + ...
+                "exponent could not be estimated: %s", ch, cause.message);
+        end
     end
-    if abs(d) <= tol, ok = true;  dA = d;  return, end
 end
-u = NaN(L, 1);
 end
 
-function n = legacyShape(resid, fs, alpha, phaseSource)
-% 1.x construction (shapeXu_local), unchanged.
-M = numel(resid);
-sig = std(resid, 0, 1);
-if sig == 0
-    n = zeros(M, 1);
+function target = chooseTarget(alpha, segmentAlpha)
+%CHOOSETARGET One target exponent per channel: the given alpha, or that of the segment.
+nChannels = numel(segmentAlpha);
+if isempty(alpha)
+    target = segmentAlpha;
+elseif isscalar(alpha)
+    target = repmat(alpha, 1, nChannels);
+elseif numel(alpha) == nChannels
+    target = alpha(:)';
+else
+    error("shapeNoise:alphaSize", ...
+        "alpha must be [], a scalar, or one value per channel (%d).", nChannels);
+end
+if any(~isfinite(target))
+    error("shapeNoise:alphaNotFinite", "target alpha is not finite.");
+end
+end
+
+%% ------------------------------------------------------------- 3. the draws
+
+function draw = drawUntilAccepted(source, target, fs, band, alphaTol, maxDraw)
+%DRAWUNTILACCEPTED Random-phase copies of one segment until one has the target exponent.
+draw = struct("surrogate", NaN(numel(source), 1), "nDraw", maxDraw, "accepted", false, ...
+    "dAlpha", NaN, "nEstFail", 0, "failure", "");
+amplitude = abs(fft(source - mean(source)));
+for k = 1:maxDraw
+    candidate = randomPhaseCopy(amplitude, std(source));
+    try
+        % No peak check here: it ran once, on the segment
+        gap = estimateWhittleAlpha(candidate, fs, band(1), band(2), PeakCheck=false) - target;
+    catch err
+        draw.nEstFail = draw.nEstFail + 1;   % a rejected draw; the caller reports it
+        draw.failure = string(err.message);
+        continue
+    end
+    if abs(gap) <= alphaTol
+        draw.surrogate = candidate;
+        draw.nDraw = k;
+        draw.accepted = true;
+        draw.dAlpha = gap;
+        return
+    end
+end
+end
+
+function x = randomPhaseCopy(amplitude, sigma)
+%RANDOMPHASECOPY Real series with the given FFT amplitudes, uniformly random phases and SD sigma.
+L = numel(amplitude);
+nPositive = floor((L - 1) / 2);              % frequencies strictly between 0 and Nyquist
+positive = 2:nPositive + 1;
+mirrored = L:-1:L - nPositive + 1;           % the matching negative frequencies
+
+spectrum = zeros(L, 1);
+spectrum(positive) = amplitude(positive) .* exp(2i * pi * rand(nPositive, 1));
+spectrum(mirrored) = conj(spectrum(positive));    % makes the series real
+if mod(L, 2) == 0
+    nyquist = L/2 + 1;
+    spectrum(nyquist) = amplitude(nyquist) * sign(randn);   % real, so only its sign is free
+end
+
+% The amplitudes already fix the mean (0) and the SD, so the next two lines only correct rounding
+x = real(ifft(spectrum));
+x = x - mean(x);
+x = x / std(x) * sigma;
+end
+
+%% ------------------------------------------------------------------ legacy
+
+function n = legacySurrogate(resid, fs, alpha, phaseSource)
+%LEGACYSURROGATE The 1.x construction, unchanged: the residual's amplitudes on a carrier's phases.
+%   F = |FFT(resid)| .* exp(1i*angle(FFT(carrier))), then real(ifft(F)) rescaled to std(resid).
+warning("shapeNoise:legacyConstruction", ...
+    "Method=""legacy"" is the 1.x construction: at alpha 3-6 a tail of surrogates comes out " + ...
+    "more than 0.5 too shallow. It is kept only to reproduce earlier results.");
+if ~isvector(resid) || isempty(resid)
+    error("shapeNoise:legacyVector", "Method=""legacy"" takes a non-empty vector residual.");
+end
+if ~isscalar(alpha)
+    error("shapeNoise:legacyAlpha", "Method=""legacy"" needs a scalar carrier alpha.");
+end
+if (isstring(phaseSource) || ischar(phaseSource)) && string(phaseSource) == ""
+    phaseSource = "xu";
+end
+
+resid = resid(:);
+nSamples = numel(resid);
+sigma = std(resid, 0, 1);
+if sigma == 0                                % exactly zero: every sample is equal
+    n = zeros(nSamples, 1);
     return
 end
-carrier = shapeNoiseCarrier(phaseSource, M, fs, alpha, sig);
-if ~isreal(carrier) || ~iscolumn(carrier) || numel(carrier) ~= M
+
+carrier = legacyCarrier(phaseSource, nSamples, fs, alpha, sigma);
+if ~isreal(carrier) || ~iscolumn(carrier) || numel(carrier) ~= nSamples
     error("shapeNoise:InvalidCarrier", ...
-        "Phase carrier must return a real column vector of length %d.", M);
+        "Phase carrier must return a real column vector of length %d.", nSamples);
 end
-empiricalMagnitude = abs(fft(resid));
-carrierSpectrum = fft(carrier);
-shapedSpectrum = empiricalMagnitude .* exp(1i * angle(carrierSpectrum));
-n = real(ifft(shapedSpectrum));
-carrierStd = std(n, 0, 1);
-if carrierStd > 0
-    n = n * (sig / carrierStd);
+
+amplitude = abs(fft(resid));
+carrierPhase = angle(fft(carrier));
+n = real(ifft(amplitude .* exp(1i * carrierPhase)));
+currentSigma = std(n, 0, 1);
+if currentSigma > 0
+    n = n * (sigma / currentSigma);
 end
 end
 
-function carrier = shapeNoiseCarrier(phaseSource, M, fs, alpha, sig)
-%SHAPENOISECARRIER Dispatch to the requested phase-carrier generator.
-%   sig is the residual's std, passed through as the carrier's target
-%   amplitude for carriers where that choice matters for exact
-%   reproducibility (xu); it has no effect on the final output for any
-%   carrier, since only phase survives into the shaped spectrum.
-
+function carrier = legacyCarrier(phaseSource, nSamples, fs, alpha, sigma)
+%LEGACYCARRIER Noise whose phases the 1.x construction borrows.
+%   sigma is passed to noiseXu only to reproduce 1.x exactly; it has no effect on the result,
+%   because only the carrier's phases are used.
 if isa(phaseSource, "function_handle")
-    carrier = phaseSource(M, fs, alpha);
+    carrier = phaseSource(nSamples, fs, alpha);
     return
 end
 
 phaseSource = lower(string(phaseSource));
-
 switch phaseSource
     case "xu"
-        carrier = noiseXu(M, alpha, sig, fs);
+        carrier = noiseXu(nSamples, alpha, sigma, fs);
 
     case "white"
-        carrier = randn(M, 1);
+        carrier = randn(nSamples, 1);
 
     case "pinknoise"
         if exist("pinknoise", "file") ~= 2 && exist("pinknoise", "builtin") == 0
@@ -418,7 +612,7 @@ switch phaseSource
                 "PhaseSource=""pinknoise"" is a fixed alpha~1 carrier; requested " + ...
                 "alpha=%.2f is not used to shape it.", alpha);
         end
-        carrier = pinknoise(M);
+        carrier = pinknoise(nSamples);
 
     case "dsp"
         if exist("dsp.ColoredNoise", "class") ~= 8
@@ -434,7 +628,7 @@ switch phaseSource
                 "clamped to %.2f.", alpha, clampedAlpha);
         end
         generator = dsp.ColoredNoise(InverseFrequencyPower=clampedAlpha, ...
-            SamplesPerFrame=M, NumChannels=1);
+            SamplesPerFrame=nSamples, NumChannels=1);
         carrier = generator();
 
     otherwise
@@ -442,5 +636,4 @@ switch phaseSource
             "Unrecognised PhaseSource ""%s"". Use ""xu"", ""white"", " + ...
             """pinknoise"", ""dsp"", or a function handle.", phaseSource);
 end
-
 end

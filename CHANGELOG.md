@@ -1,12 +1,69 @@
 # Changelog
 
-`fractalnoise` follows semantic versioning. Scripts in `validation/` carry their own number (`_v001`, `_v002`, ...): a changed script gets a new
-file, so that a result can always be traced to the script that made it.
+`fractalnoise` follows semantic versioning. Scripts are edited in place and git keeps the earlier versions. Up to v2.0.0, files in `validation/` and
+`release/` carried their own number (`_v001`, `_v002`, ...); entries for v2.0.0 and earlier use those names.
 
-## Unreleased
+## v2.1.0 -- 2026-12-23
 
-No change to what any function computes.
+Four results change: `f0` when it is estimated from two or more channels, `sigmaEst` of `estimateIRASA`, its estimates from a series whose mean is not zero, and which samples `harmonicTemplate` returns with `Crop=false` or `EndAnchored=false`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
 
+- `estimateWhittleAlpha` now refuses series of fewer than 120 samples (it was 100), with the same error `estimateWhittleAlpha:short`. Between 100 and
+  119 samples its DFA had only one or two box sizes, so the differencing order it chose was arbitrary. `shapeNoise` with its default `MinLength` of
+  120 is not affected; with a smaller `MinLength`, segments of 100 to 119 samples now end in `shapeNoise:segmentAlpha`.
+- `harmonicTemplate` and `harmonicContent` estimate `f0` (when you give `F0Band`) from the power spectra of all channels added together. Before, the
+  channels' own peaks were averaged when they agreed within 20%, and otherwise the larger peak decided, so `f0` could fall between two peaks. One
+  channel gives the same `f0` as before. On the 453 public tablet recordings the choice moves `f0` in 119, by at most two steps of the
+  frequency grid in 110 of them, and the exponent of the residual by a median of 0 (5th to 95th percentile within 0.04; new
+  `validation/tabletSmoothing/checkF0Rule`).
+- `sigmaEst` of `estimateIRASA` was sqrt(2) times (about 1.41) too large. It is now the square root of the integral of the one-sided spectrum, so it is
+  close to the SD of steep noise. If you used the old value as the size of simulated noise, that noise was 1.41 times too large. The exponent is not
+  affected. `Resampling="legacy"` keeps the old value, to reproduce earlier results.
+- `estimateIRASA` removes the mean of `x` first. Before, a constant offset leaked into the band and raised the exponent: by up to 0.76 for an offset of
+  100 times the SD. The mean of the noise itself matters too when the slope is steep and nothing limits the low frequencies: on break-free noise
+  single estimates move by up to 0.14 at alpha 2.5, 0.41 at 3.5 and 1.2 at 5.5, and the accuracy table in `validation/measuredLimits.md` is measured
+  again. The default was already unreliable there. With a low-frequency break they move by less than 0.1. With `Prewhiten` the offset never mattered. `Resampling="legacy"` keeps the
+  old behaviour.
+- `harmonicTemplate` returns only samples that have a residual. A sample that no window weights came back as exactly 0, and only `info.Covered` said so.
+  With `Crop=false` the output is now shorter than the input (the first and last sample are left out), and with `EndAnchored=false` it stops at the
+  last whole window. `info.index` says which samples you have. Results with the default settings are the same, except on short, slowly sampled
+  records whose last sample was such a zero.
+- New warnings `harmonicTemplate:f0AtBandEdge` and `harmonicContent:f0AtBandEdge`, when an estimated `f0` is the first or last frequency in `F0Band`. On
+  steep noise that is the edge of the band and not a peak.
+- New warning `harmonicTemplate:shortWindow`, when the record is shorter than `Window` cycles of `f0` and the window shrinks to fit.
+- New warning `estimateIRASA:FieldTripFailed`, when FieldTrip is found but its analysis fails. Only `ftInfo.message` said so before.
+- `shapeNoiseWrapper` now stops when `K` or `Window` is given without `F0` or `F0Band` (new error `shapeNoiseWrapper:f0Required`), or when `F0Band` holds one NaN
+  (`harmonicTemplate:f0Band`). These used to skip the template silently, so the surrogate was made from the whole movement.
+- `noiseXu` stops with the new error `noiseXu:nonFinite` when the numbers overflow (extreme `alpha`). It used to return NaN.
+- New warning `estimateWhittleAlpha:peakCheckIncomplete`. The peak check needs 13 frequencies in the band to test them all; with 10 it tested none and
+  said nothing. `shapeNoise` passes the warning on for its segment. The estimates are the same, and `PeakCheck=false` silences it.
+- New warning `shapeNoise:peakCheckNotRun`. When you gave a target alpha and the exponent of the segment could not be estimated, the peak check did not run
+  and nothing said so: `info.peakInBand` was false, as if the check had passed. The surrogate is the same. `PeakCheck=false` silences it.
+- The toolbox functions are rewritten to be easier to read: smaller local functions, descriptive names, one statement per line, and help that gives the
+  purpose, inputs, outputs, limits and one example. Function names, argument order and defaults are the same. 1,523 calls covering every function,
+  option and error gave the same outputs, warnings, error messages and next random number, bit for bit. The measurements that filled the help are now
+  in `validation/measuredLimits.md`.
+- Corrected in the `shapeNoise` help: the level q(n) is not close to 2 ln n (6.96 against 9.57 at n = 120), so the help gives its values; the wrap adds at
+  most 3.0%, 1.1% and 0.4% of the first-difference energy at 280, 1000 and 3000 samples, not 4%, 1.4% and 0.5%; and the statement about real recordings
+  cited scripts that use synthetic noise only. It now names two public datasets and the script that checks them. The code always used the exact q.
+  Corrected in the `harmonicTemplate` help: the length of the cropped residual was wrong; `info.index` gives the samples it covers.
+- The `shapeNoise` help also says more about its choices and limits: what the join criterion assumes, why the exponent differs between draws, that draws
+  vary less than independent repeats of the noise, and that a jump in acceleration at the join can pass.
+- Random numbers in `validation/tabletSmoothing` and `validation/independentReferences`: every draw now has its own random stream, set by what it is and
+  not by its place in the run (new `setCellStream`). `checkRealAcceptance` and `checkSurrogateDerivatives` repeat everything 300 times over three master
+  seeds, and `runIndependentReferences` runs once per seed. The results quoted here and in the READMEs are medians and ranges.
+- `Method="legacy"` of `shapeNoise` stays in this release. It may be removed in v3.0.0.
+- The `checkSpectralKnee` help now opens with when not to trust the verdict, and corrects the credit: Preston et al. (2026) warn that IRASA
+  assumes no knee but contain no knee test, PyRASA is the closest published method, and the AIC cut-offs are ours. The knee
+  model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8) well below fs/2. Donoghue et al. (2020, eq. 3) use a related form that
+  agrees with it only at a slope of 2. On 100 `noiseXu` series per slope, all with a real knee, the two forms gave the same verdict in every series at
+  slopes 2 to 5 and in 81% at slope 1.
+- The `harmonicContent` help says how often noise without harmonics passes at harmonic 1 with the default `Cut` of 2: 17, 16, 12, 11 and 9% of series
+  at alpha 0 to 4 (new `validation/checkHarmonicFalseRate.m`).
+- The `noiseXu` help says that a series starts from rest, what `amplitude` measures on steep noise, and where in Xu (2019) the default `Phi` comes from.
+- File names: the `_v001`, `_v002`, ... suffixes are gone from `validation/` and `release/`, and older copies that a later version replaced are removed
+  (git keeps them). Most files only lost the suffix. New names: `checkShapeNoiseEndMatched_v001` is `checkShapeNoiseLegacyVsEndMatched`, `_v005` is
+  `checkShapeNoiseLowAlpha` and `_v006` is `checkShapeNoiseHighAlpha`; `reportToleranceTable_v001` is `computeToleranceTable`. `checkNyquistKernel` now runs
+  the settings of both its earlier versions, and `runCheckShapeNoiseMinLength` takes any `MINLENGTH`.
 - New `validation/tabletSmoothing`: looks for a smoothing filter in the noise of two published tablet datasets (133 Hz), with simulated recordings and
   the bundled temperature series as checks. Validation scripts, not toolbox functions. The README section "What your recording device does" says
   how to check your own.
@@ -21,24 +78,40 @@ No change to what any function computes.
 - Tests: the eight comparisons with the original research code moved from `tests/` to `validation/researchCode`, with instructions and a link to that code
   (they were skipped for anyone without it). The variables `FRACTALNOISE_LEGACY_SRC` and `FRACTALNOISE_REQUIRE_LEGACY` are no longer used, and
   `validation/runSuiteWithLegacySource_v001.m` is removed. Two knee tests that borrowed the old noise generator now use `noiseXu`.
-- `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets_v002` gives
-  how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives_v001` checks that `shapeNoise` surrogates keep the velocity and acceleration
-  noise of the recordings. `loadTabletEllipses_v002` reads either group of either study; with its defaults it gives the records of `_v001`.
-- Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence_v001.md` and `_v002.md`)
-  pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance_v001`:
-  187 of 188 axes (Cook et al., controls) and 690 of 718 (Hickman et al., placebo). The entries for v2.0.0 below keep the old figure as history.
+- `validation/tabletSmoothing`: two more checks on the same public recordings, each compared with a file in `expected/`. `harmonicRatioTablets` gives
+  how far harmonics 1 to 4 rise above the noise; `checkSurrogateDerivatives` checks that `shapeNoise` surrogates keep the velocity and acceleration
+  noise of the recordings. `loadTabletEllipses` reads either group of either study; its defaults are the groups used here.
+- Replaced: the real-data acceptance of `shapeNoise` ("97.0% of 7948 axes", in its help and in `validation/rangeEvidence.md`)
+  pooled datasets that are not public. The help now gives two public datasets separately, from the new `validation/tabletSmoothing/checkRealAcceptance`:
+  188 of 188 axes (Cook et al., controls) and 694 of 718 (Hickman et al., placebo), medians of 300 repeats (ranges 187-188 and 685-700). The entries for v2.0.0 below keep the old figure as history.
 - Band advice corrected (README "Choosing the band", `shapeNoise` help): it told users below fs 160 Hz to pick a lower band than 1-20 Hz. On exact
-  references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice_v001.md`, with the runner, comparison
+  references at fs 120 and 133 Hz, 1-20 Hz has less bias and scatter than 1-10 Hz (new `validation/bandChoice.md`, with the runner, comparison
   script and grid outputs). Also new: a floor, bump or device filter inside the band biases any single exponent, and a surrogate should be compared
   with the segment it was built from.
+- Tests: `shapeNoise` surrogates are now checked for random phases (against the segment, between seeds, between channels), exact amplitudes, the end
+  measures and their levels, and that the segment is the longest that obeys its rule, under all three rules. Twelve deliberate faults of this
+  kind passed the earlier tests; all are now caught. One test covers every public function with only the toolbox on the path.
+- README, `GettingStarted` and the examples: `checkSpectralKnee` is shown on alpha 2 noise and no longer on a template residual; new "Upgrading from
+  2.0"; 100 surrogates in the batch example, enough for a decision; `WhyHomebrewIRASA` lists the two faults fixed here; the `fftnoise` example says
+  that the cause is a record whose ends do not meet, and cites Brookshire (2022), Rangarajan and Ding (2000) and Eke et al. (2002).
+- Validation scripts: `checkSurrogateDerivatives` judges each axis on its own instead of the mean of two; `checkTemplateKnee` uses one random stream per
+  series and three master seeds; `compareTabletFilters` also counts the recordings in which the best filter leads by a BIC of 10 or more. Only documented
+  refusals of a toolbox function (new `tabletSmoothing/refusalId`) count as "no surrogate"; any other error stops the script. A missing expected file, a
+  gap in a recording, or only one of the two data folders is an error.
+- New `validation/checkTemplateAlpha`: stripping the movement of the README's worked story lowers the exponent of the noise by 0.13 to 0.14 (median).
+- Removed 42 development files from `validation/` that no page, test or script relies on: all of `v10`, `v1l` and `irasaXcheck`, parts of `stage1`
+  and `env`, six saved run logs, `proposal_ShortSegmentDFA.md` and `reportRealPeaks.py`. They stay in the git history. What reproduces the estimator calibration (`stage1/runStage1`) is kept, with its package versions.
 - `checkSpectralKnee` help: says which bend it tests, and warns that `harmonicTemplate` makes that bend by itself (new
-  `validation/checkTemplateKnee_v001`: "strong" in all 1600 break-free series after a 1 Hz template, 0 to 12% without it).
+  `validation/checkTemplateKnee`: "strong" in 4795 of 4800 break-free series after a 1 Hz template, 0 to 13% without it).
 - Corrected: `CompareFftnoiseVsShapedXu` linked `fftnoise` to the wrong File Exchange entry (32104); it is 32111.
 - Removed the promise of an automatic choice of K in v2.1.0. K stays the user's decision.
 - New `validation/independentReferences`: compares the toolbox with generators and surrogate methods written by others (colorednoise, NeuroDSP and
   nolitsa in Python; longmemo, fracdiff, arfima and nonlinearTseries in R), scored the same way in MATLAB and compared with files in `expected/`. Every
-  generator gives the exponent asked for to within 0.16 up to alpha 6.5; every whole-series phase surrogate, in any language, loses 1.4 to 4.5 of a
+  generator gives the exponent asked for to within 0.18 up to alpha 6.5; every whole-series phase surrogate, in any language, loses 1.3 to 4.5 of a
   steep exponent, while `shapeNoise` keeps it whenever it returns a surrogate.
+- New `validation/independentReferences/walkthrough.md`: each Python and R call explained for MATLAB users, with its settings, the nearest MATLAB
+  function, what to check, and the choices that are not the packages' defaults. Linked from the main README; corrections invited.
+- Tests on GitHub now cache the MATLAB install between runs (`cache: true` in the setup step).
 
 ## v2.0.0 -- 2026-11-22
 
@@ -176,7 +249,9 @@ residual's. It was never released and has been removed.
    L 1000). `SegmentRule="budget"` (e.g. `SegmentBudget=0.01`) and
    `"tol"` (`FairShareTol`, wrap <= Tol x mean terms) are options. These
    are the rules of the pre-registration's `endToEndSegment_v006`.
-   Segment measures from Schreiber & Schmitz 2000, Eqs. 16-17;
+   Segment measures adapted from Schreiber & Schmitz 2000, Eqs. 16-17 (theirs divide by the
+   total variance and compare the two end slopes once; ours divide by the mean squared step,
+   test each side of the join and add the limit);
    longest-first search after Nakamura, Small & Hirata 2006. Each channel takes its own best
    segment of that length.
 2. Put uniformly random phases on that segment's amplitude spectrum,

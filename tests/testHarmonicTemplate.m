@@ -46,9 +46,25 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
             rng(5);  x = randn(1350, 1);   % window 400 samples, hop 200: windows end at 1200 without the anchor, an uncovered tail of 150 > the 100-sample crop
             [~, ~, a] = harmonicTemplate(x, 100, 1, 1, EndAnchored=false);
             [~, ~, b] = harmonicTemplate(x, 100, 1, 1, EndAnchored=true);
-            testCase.verifyFalse(a.Covered);
+            testCase.verifyTrue(a.Covered);
             testCase.verifyTrue(b.Covered);
+            testCase.verifyEqual(a.index(2), 1199);   % the last whole window ends at 1200, where its weight is zero
+            testCase.verifyEqual(b.index(2), 1250);
             testCase.verifyEqual(b.nWindows, a.nWindows + 1);
+        end
+
+        function testOnlySamplesWithAResidualAreReturned(testCase)
+            % A sample that no window weights has no residual. It used to come back as exactly 0.
+            rng(10);
+            x = randn(1350, 2);
+            [r, f, info] = harmonicTemplate(x, 100, 1, 1, Crop=false);
+            testCase.verifyEqual(info.index, [2, 1349]);
+            testCase.verifyEqual(size(r), [1348, 2]);
+            testCase.verifyTrue(all(r ~= 0, "all"));
+            testCase.verifyEqual(r + f, x(2:1349, :), "AbsTol", 1e-10);
+            [r, ~, info] = harmonicTemplate(x, 100, 1, 1, Crop=false, EndAnchored=false);
+            testCase.verifyEqual(info.index, [2, 1199]);
+            testCase.verifyTrue(all(r ~= 0, "all"));
         end
 
         function testMatchesProjectRunnerForTwoAxes(testCase)
@@ -82,9 +98,20 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
             testCase.verifyLessThan(abs(info.f0 - 0.7) / 0.7, 0.03);
         end
 
+        function testShortRecordWarnsThatTheWindowShrank(testCase)
+            rng(11);
+            x = randn(300, 1);                       % 3 cycles of 1 Hz, less than the window of 4
+            [~, ~, info] = testCase.verifyWarning(@() harmonicTemplate(x, 100, 1, 1), "harmonicTemplate:shortWindow");
+            testCase.verifyEqual(info.WindowSamples, 300);
+            testCase.verifyWarningFree(@() harmonicTemplate(x, 100, 1, 1, Window=3));
+        end
+
         function testErrorPaths(testCase)
             x = randn(500, 1);
             testCase.verifyError(@() harmonicTemplate(x, 100, [], 1), "harmonicTemplate:f0Band");
+            for f0 = [0 -1 NaN]
+                testCase.verifyError(@() harmonicTemplate(x, 100, f0, 1), "harmonicTemplate:f0", "f0 = " + f0);
+            end
             testCase.verifyError(@() harmonicTemplate(x, 100, 0.01, 1), "harmonicTemplate:tooShort");   % 4 cycles of 0.01 Hz = 400 s
             testCase.verifyError(@() harmonicTemplate(x, 100, 30, 3), "harmonicTemplate:nyquist");
             testCase.verifyError(@() harmonicTemplate([x; NaN], 100, 1, 1), "harmonicTemplate:nonFinite");
@@ -93,7 +120,7 @@ classdef testHarmonicTemplate < matlab.unittest.TestCase
 end
 
 function [resX, resY] = runnerTemplateSubtract(x, y, fs, f0, nH, nCW, endAnchored)
-% Copied from PowerLawSimulationPreReg/src/runLoopClosureFftnoise_v028.m (templateSubtract_local), returning the cropped residual.
+% The windowed template of the original analysis script (not in this repository), returning the cropped residual.
     N   = numel(x);
     win = round(nCW/f0*fs);
     hop = round(win/2);

@@ -19,6 +19,30 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testOffsetDoesNotChangeTheEstimate(testCase)
+            % A constant offset is not noise. Before v2.1.0 an offset of 100 raised alphaEst by up to 0.76.
+            rng(4);
+            x = noiseXu(3000, 2, 1, 240);
+            [a, s] = estimateIRASA(x, 240, 1, 20);
+            [aOffset, sOffset] = estimateIRASA(x + 100, 240, 1, 20);
+            testCase.verifyEqual([aOffset, sOffset], [a, s], "AbsTol", 1e-9);
+        end
+
+        function testFieldTripFailureWarns(testCase)
+            % A stand-in FieldTrip whose analysis always fails, in a temporary folder ahead of any real one.
+            standIn = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            writelines("function ft_defaults(), end", fullfile(standIn, "ft_defaults.m"));
+            writelines(["function result = ft_freqanalysis(varargin)", "error(""standIn:fail"", ""made to fail"");", "end"], ...
+                fullfile(standIn, "ft_freqanalysis.m"));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(standIn));
+            rng(1);
+            x = noiseXu(2000, 1.5, 1, 120);
+            [~, ~, ~, ~, ftInfo] = testCase.verifyWarning( ...
+                @() estimateIRASA(x, 120, 1, 30, CompareFieldTrip=true), "estimateIRASA:FieldTripFailed");
+            testCase.verifyTrue(isnan(ftInfo.alphaFT));
+            testCase.verifySubstring(ftInfo.message, "made to fail");
+        end
+
         function testTwoOutputArity(testCase)
             rng(1);
             x = noiseXu(2000, 2.0, 3.0, 100);
@@ -86,9 +110,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
             testCase.verifyEqual(pmInfo.message, "");
             % Sanity, not precision: HB and PM share the same PSD estimator
             % and differ only in the resampling-median step, so at this
-            % alpha (comfortably inside the [-2,6] verified range) they
-            % should not be wildly discrepant -- see
-            % README_IRASAThreeWayAgreement_v001.md Section 3, alpha=2-3 rows.
+            % alpha they should not be wildly discrepant.
             testCase.verifyLessThan(pmInfo.gapHBPM, 1.0);
         end
 
@@ -109,6 +131,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
             % estimator it claims to be.
             rng(11);
             x = randn(2048, 1);
+            x = x - mean(x);                         % as estimateIRASA does
             fs = 100;
             [pDirect, fDirect] = pmtm(x, 4, [], fs);
 
@@ -131,7 +154,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
         end
 
         function testPrewhitenFixesBreakFreeOvershoot(testCase)
-            % checkIRASAOptions_v001: break-free alpha 4.5 at fs 240, N 3000 reads
+            % checkIRASAOptions: break-free alpha 4.5 at fs 240, N 3000 reads
             % about +2.1 high by default and within 0.1 with Prewhiten=2.
             % Measured with the pre-2.0 resampling, so it is pinned to Resampling="legacy".
             testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("estimateIRASA:legacyResampling"));
@@ -139,7 +162,7 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
             X = cell2mat(arrayfun(@(~) noiseXu(3000, 4.5, 1, 240, Phi=1), 1:10, 'UniformOutput', false));
             aDef = arrayfun(@(j) estimateIRASA(X(:, j), 240, 1, 20, Resampling="legacy"), 1:10);
             aPw  = arrayfun(@(j) estimateIRASA(X(:, j), 240, 1, 20, Prewhiten=2, Resampling="legacy"), 1:10);
-            testCase.verifyGreaterThan(median(aDef), 5.5, "Default overshoot on break-free noise has changed; update the RANGE help text.");
+            testCase.verifyGreaterThan(median(aDef), 5.5, "Default overshoot on break-free noise has changed; update RANGE in the help and validation/measuredLimits.md.");
             testCase.verifyLessThan(abs(median(aPw) - 4.5), 0.25);
         end
 
@@ -224,10 +247,38 @@ classdef testEstimateIRASA < matlab.unittest.TestCase
         end
 
         function testSigmaOfUnitWhiteNoise(testCase)
-            % Known answer: for white noise of unit SD the scale-free part is all of it, so sigmaEst is about 1.
-            rng(6);  [a, s] = estimateIRASA(randn(20000, 1), 100, 1, 20);
-            testCase.verifyEqual(s, 1, "AbsTol", 0.05);
+            % The valid band stops at 1/1.9 of fs/2, so it holds that share of the variance of white noise.
+            rng(6);
+            x = randn(20000, 1);
+            [a, s] = estimateIRASA(x, 100, 1, 20);
+            testCase.verifyEqual(s, sqrt(1 / 1.9), "AbsTol", 0.03);
             testCase.verifyEqual(a, 0, "AbsTol", 0.1);
+        end
+
+        function testSigmaIsTheStandardDeviationOfSteepNoise(testCase)
+            % Steep noise has almost all its power inside the valid band, so sigmaEst must be close to std(x), whatever the
+            % size of x. testSigmaOfUnitWhiteNoise checks the same thing where only part of the variance is in the band.
+            for method = ["pmtm", "welch"]
+                for alpha = [2, 3]
+                    ratio = NaN(20, 1);
+                    for r = 1:20
+                        rng(100 * alpha + r);
+                        x = noiseXu(3000, alpha, 2.5, 240);
+                        [~, s] = estimateIRASA(x, 240, 1, 20, PSD=method);
+                        ratio(r) = s / std(x);
+                    end
+                    testCase.verifyEqual(median(ratio), 1, "AbsTol", 0.15, method + ", alpha " + alpha);
+                end
+            end
+        end
+
+        function testLegacySigmaIsUnchanged(testCase)
+            % "legacy" keeps the v1.x value, sqrt(2) times the square root of the integral.
+            rng(8);
+            x = noiseXu(3000, 2, 1, 240);
+            [~, s, power, frequency] = estimateIRASA(x, 240, 1, 20, Resampling="legacy");
+            valid = ~isnan(power) & power > 0;
+            testCase.verifyEqual(s, sqrt(2 * trapz(frequency(valid), power(valid))), "RelTol", 1e-12);
         end
 
         function testPeakLeavesNoHumpInFractalSpectrum(testCase)

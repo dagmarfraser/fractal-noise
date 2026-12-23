@@ -1,95 +1,82 @@
 function result = checkSpectralKnee(resid, fs, options)
-%CHECKSPECTRALKNEE Lorentzian-vs-fixed spectral knee diagnostic (single trial).
+%CHECKSPECTRALKNEE Does the spectrum of one record bend (a knee) instead of following a power law?
 %
-% One residual series in, one diagnostic result out; call it once per trial from your own loop.
-%
-% BACKGROUND (Preston, Smith & Voytek, 2026, Nature Human Behaviour):
-%   Neural field potential spectra often follow a Lorentzian (kneed) form
-%   rather than a pure power law: power is approximately flat below a
-%   "knee frequency" f_knee, then decays as 1/f^alpha above it. IRASA
-%   assumes scale-free (fractal) input; if a knee falls within the
-%   fitting band, the returned alpha is biased by the transition region.
-%   This function tests whether a given residual's spectrum is better
-%   explained by a Lorentzian (kneed) model than a fixed power law, via
-%   AIC comparison, and whether any fitted knee falls inside the
-%   requested fitting band (bias risk).
-%
-% WHICH BEND: the knee model is flat below the knee and falls above it. A spectrum that steepens
-%   instead (two slopes), or a floor at high frequencies, is not what this tests.
-%
-% AFTER harmonicTemplate: stripping a periodic component removes power at and below its frequency,
-%   which flattens the low end and makes exactly this bend. In break-free noise (noiseXu, Phi = 1,
-%   alpha 2 to 5, fs 133) a 1 Hz template made the verdict "strong" in every one of 1600 series,
-%   against 0 to 12% without it (validation/checkTemplateKnee_v001). On a template residual, a knee
-%   near or below the stripped frequency says more about the template than about the data.
-%
-% MODELS (fitted in log10-space to the IRASA fractal PSD):
-%   Fixed:  log10(P) = b - alpha * log10(f)                [2 parameters]
-%   Knee:   log10(P) = b - (alpha/2) * log10(k^2 + f^2)    [3 parameters]
-%           where k = knee_hz, fitted unconstrained via th(2) = log10(k)
-%
-% AIC comparison: AIC = N*ln(RSS/N) + 2*nParams
-%   deltaAIC = AIC_knee - AIC_fixed
-%   deltaAIC < -10: strong support for knee model
-%   deltaAIC < -2:  marginal support
-%   deltaAIC >= -2: no meaningful support for knee (fixed model adequate)
-%
-% SYNTAX:
 %   result = checkSpectralKnee(resid, fs)
-%   result = checkSpectralKnee(resid, fs, FitBandLow=1.0, WideBandLow=0.15)
+%   result = checkSpectralKnee(resid, fs, FitBandLow=1, WideBandLow=0.15, FitBandHigh=40)
+%
+%   Some spectra are flat below a knee frequency and fall as 1/f^alpha above it, for example
+%   neural field potentials. If the knee lies inside the band in which you fit an exponent, that
+%   exponent is biased. IRASA assumes there is none (Preston, Smith & Voytek 2026 warn of this).
+%   This function compares the two shapes and reports whether a knee lies in your band. The
+%   closest published method is PyRASA (Schmidt, Weisz & Hartmann 2025), developed separately.
+%
+% BEFORE YOU USE THE VERDICT (validation/checkTemplateKnee.m):
+%   - Do not use it on a residual of harmonicTemplate. Stripping removes power at and below the
+%     tracing frequency, which makes this very bend: 4795 of 4800 series without a knee were
+%     called "strong" after it.
+%   - On series without a knee that were not stripped, up to 13% were called "strong".
+%   - It uses IRASA without differencing, so it is unreliable above a slope of about 3.
+%
+% METHOD: take the IRASA spectrum (estimateIRASA) from WideBandLow upwards, fit both models to its
+%   logarithm, and compare them by AIC = N ln(RSS/N) + 2 (number of parameters):
+%     power law:  log10(P) = b - alpha log10(f)                  [2 parameters]
+%     knee:       log10(P) = b - (alpha/2) log10(k^2 + f^2)      [3 parameters, k = knee in Hz]
+%   The verdict follows deltaAIC = AIC(knee) - AIC(power law): below -10 "strong" support for the
+%   knee, below -2 "marginal", otherwise "none". These cut-offs are our convention. We first
+%   used them on the median over the trials of a dataset; here they are applied to one record.
+%   The knee model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the
+%   noise noiseXu makes) at frequencies well below fs/2. Donoghue et al. (2020, eq. 3) use a
+%   related form, log10(k + f^alpha), which agrees with this one only at a slope of 2.
 %
 % INPUTS:
-%   resid - Residual time series, real column vector. Internally
-%           demeaned before analysis.
-%   fs    - Sampling rate in Hz.
-%   FitBandLow  - Name-value. Lower bound of the standard (narrow)
-%                 fitting band, Hz. Default 1.0.
-%   WideBandLow - Name-value. Lower bound of the wide band used for the
-%                 knee search itself. Default 0.15.
-%   FitBandHigh - Name-value. Upper bound of both bands, Hz. Default 0,
-%                 meaning auto: 0.95*fs/(2*max(Hset)), so that the range
-%                 IRASA resamples over stays below Nyquist (fs/2.2 with
-%                 Resampling="legacy").
-%   Resampling  - Name-value, "irasa" (default) or "legacy", passed to
-%                 estimateIRASA. "legacy" is the pre-2.0.0 spectrum, which
-%                 does not remove oscillatory peaks; it is kept only to
-%                 reproduce earlier results, and warns.
-%   Hset        - Name-value. IRASA resampling ratio set, passed through
-%                 to estimateIRASA. Default 1.1:0.05:1.9.
-%   ExtraKneeStarts - Name-value. Additional knee-frequency (Hz) starting
-%                 guesses for the fminsearch fit, e.g. a generator's
-%                 known theoretical knee if you are validating a
-%                 surrogate. Default [] (empty). Always combined with two
-%                 built-in starts (WideBandLow and the geometric mean of
-%                 the wide band) regardless of this argument.
+%   resid - Residual time series, real vector, at least 80 samples. Its mean is removed.
+%   fs    - Sampling rate, Hz.
+%   FitBandLow  - Lower edge of the band in which you fit exponents, Hz (default 1).
+%   WideBandLow - Lower edge of the band searched for a knee, Hz (default 0.15).
+%   FitBandHigh - Upper edge of both bands, Hz. Default 0 means 0.95 fs/(2 max(Hset)), as high as
+%                 IRASA can go (fs/2.2 with Resampling="legacy").
+%   Hset        - IRASA resampling factors (default 1.1:0.05:1.9).
+%   Resampling  - "irasa" (default) or "legacy", which only reproduces results from before v2.0.0
+%                 and warns.
+%   ExtraKneeStarts - More starting values for the knee fit, Hz (default none), e.g. the known
+%                 knee of simulated noise.
 %
-% OUTPUT (struct):
-%   .alphaStd    - Power-law exponent fit on [FitBandLow, fHigh]
-%   .alphaWide   - Power-law exponent fit on [WideBandLow, fHigh]
-%                  (the fixed-model comparator for the AIC test)
-%   .kneeHz      - Best-fit knee frequency, Hz
-%   .deltaAIC    - AIC_knee - AIC_fixed (more negative = stronger knee support)
-%   .verdict     - "strong" | "marginal" | "none"
-%   .kneeInBand  - logical; true if kneeHz falls within [FitBandLow, fHigh]
-%                  (bias risk: an IRASA alpha fit over that band would be
-%                  biased by the knee transition)
-%   .fHigh       - Resolved upper band bound, Hz
-%   .fBandLow    - FitBandLow, echoed for convenience
-%   .fWideLow    - WideBandLow, echoed for convenience
-%   .fRes        - Approximate frequency resolution, fs/numel(resid), Hz
-%   .nSamples    - numel(resid)
+% OUTPUT:
+%   result - Struct:
+%       verdict      "strong", "marginal" or "none"
+%       deltaAIC     AIC(knee) - AIC(power law); more negative is more support for the knee
+%       kneeHz       fitted knee frequency, Hz
+%       kneeInBand   true when kneeHz is in [FitBandLow, fHigh]
+%       alphaStd     exponent of the power law over [FitBandLow, fHigh]
+%       alphaWide    exponent of the power law over [WideBandLow, fHigh]
+%       fHigh, fBandLow, fWideLow   the band edges used, Hz
+%       fRes         frequency resolution fs/nSamples, Hz
+%       nSamples     samples in resid
 %
-% NOTES:
-%   - Fail Loud, Never Fake: if the residual is too short or the fractal
-%     PSD yields fewer than 5 valid bins in the wide band, this function
-%     errors rather than returning a degraded/placeholder result.
+% LIMITS:
+%   - It tests one bend: flat below, falling above. A spectrum that steepens, or a noise floor at
+%     high frequencies, is something else.
+%
+% ERRORS: checkSpectralKnee:TooShort, StdBandInsufficient, WideBandInsufficient (too few
+%   frequencies in a band).
+%
+% EXAMPLE:
+%   x = noiseXu(6000, 2, 1, 100, Phi=0.9);           % break at 1.6 Hz
+%   result = checkSpectralKnee(x, 100);
+%
+% REFERENCES:
+%   Donoghue, T., et al. (2020). Parameterizing neural power spectra into periodic and aperiodic
+%     components. Nature Neuroscience, 23, 1655-1665. https://doi.org/10.1038/s41593-020-00744-x
+%   Preston, M., Smith, S., & Voytek, B. (2026). Potential mechanisms and functional significance
+%     of aperiodic neural activity. Nature Human Behaviour, 10(8), 1431-1440.
+%   Schmidt, F., Weisz, N., & Hartmann, T. (2025). PyRASA. Journal of Open Source Software,
+%     10(109), 7852.
+%   Xu, C. (2019). An easy algorithm to generate colored noise sequences. The Astronomical
+%     Journal, 157(3), 127.
 %
 % See also: estimateIRASA
 %
 % Toolbox: fractalnoise
-% Citation: Preston, M., Smith, S. & Voytek, B. (2026). Potential
-%   mechanisms and functional significance of aperiodic neural activity.
-%   Nature Human Behaviour.
 
 arguments
     resid (:, 1) double
@@ -102,14 +89,15 @@ arguments
     options.Resampling (1, 1) string {mustBeMember(options.Resampling, ["irasa", "legacy"])} = "irasa"
 end
 
-sig = resid - mean(resid);
-nSamples = numel(sig);
+%% Check the input and set the bands
+nSamples = numel(resid);
 if nSamples < 80
     error("checkSpectralKnee:TooShort", ...
         "Residual has %d samples; at least 80 are required for a " + ...
         "meaningful spectral knee fit.", nSamples);
 end
-
+fBandLow = options.FitBandLow;
+fWideLow = options.WideBandLow;
 if options.FitBandHigh > 0
     fHigh = options.FitBandHigh;
 elseif options.Resampling == "legacy"
@@ -117,62 +105,38 @@ elseif options.Resampling == "legacy"
 else
     fHigh = 0.95 * fs / (2 * max(options.Hset));
 end
-fBandLow = options.FitBandLow;
-fWideLow = options.WideBandLow;
 
-[~, ~, pFrac, fVec] = estimateIRASA(sig, fs, fWideLow, fHigh, Hset=options.Hset, Resampling=options.Resampling);
-fVec = fVec(:);
-pFrac = pFrac(:);
+%% IRASA spectrum
+[~, ~, powerDensity, frequency] = estimateIRASA(resid - mean(resid), fs, fWideLow, fHigh, ...
+    Hset=options.Hset, Resampling=options.Resampling);
+hasPower = ~isnan(powerDensity) & powerDensity > 0;
 
-% Standard-band alpha (reference power-law fit; not itself part of the
-% AIC comparison, which uses the wide-band fixed model as its comparator)
-maskStd = fVec >= fBandLow & fVec <= fHigh & ~isnan(pFrac) & pFrac > 0;
-if sum(maskStd) < 3
+%% Power law in the standard band, for reference
+inStandardBand = hasPower & frequency >= fBandLow & frequency <= fHigh;
+if sum(inStandardBand) < 3
     error("checkSpectralKnee:StdBandInsufficient", "%s", ...
         "Fewer than 3 valid PSD bins in the standard fitting band " + ...
         "[" + fBandLow + ", " + fHigh + "] Hz -- cannot fit alphaStd.");
 end
-pStd = polyfit(log10(fVec(maskStd)), log10(pFrac(maskStd)), 1);
-alphaStd = -pStd(1);
+standard = fitPowerLaw(frequency(inStandardBand), log10(powerDensity(inStandardBand)));
 
-% Wide-band fixed model (2 parameters): the knee model's comparator
-maskWide = fVec >= fWideLow & fVec <= fHigh & ~isnan(pFrac) & pFrac > 0;
-if sum(maskWide) < 5
+%% Power law against knee, in the wide band
+inWideBand = hasPower & frequency >= fWideLow & frequency <= fHigh;
+if sum(inWideBand) < 5
     error("checkSpectralKnee:WideBandInsufficient", "%s", ...
         "Fewer than 5 valid PSD bins in the wide fitting band " + ...
         "[" + fWideLow + ", " + fHigh + "] Hz -- cannot fit the knee model.");
 end
-fWide = fVec(maskWide);
-logPWide = log10(pFrac(maskWide));
-nWide = numel(fWide);
-pWide = polyfit(log10(fWide), logPWide, 1);
-bWide = pWide(2);
-alphaWide = -pWide(1);
-rssFixed = sum((logPWide - (bWide - alphaWide * log10(fWide))) .^ 2);
-aicFixed = nWide * log(rssFixed / nWide) + 2 * 2;
-
-% Knee model (3 parameters), multi-start fminsearch
-lorentzLog10 = @(th, f) th(1) - (th(3) / 2) .* log10(10 ^ (2 * th(2)) + f .^ 2);
-sseFcn = @(th) sum((logPWide - lorentzLog10(th, fWide)) .^ 2);
-
+wideFrequency = frequency(inWideBand);
+wideLogPower = log10(powerDensity(inWideBand));
+wide = fitPowerLaw(wideFrequency, wideLogPower);
 kneeStartsHz = unique([fWideLow, sqrt(fWideLow * fHigh), fBandLow, options.ExtraKneeStarts]);
-starts = [repmat(bWide, numel(kneeStartsHz), 1), log10(kneeStartsHz(:)), repmat(alphaWide, numel(kneeStartsHz), 1)];
+knee = fitKnee(wideFrequency, wideLogPower, wide, kneeStartsHz);
 
-fminOpts = optimset("Display", "off", "TolFun", 1e-10, "TolX", 1e-10, "MaxFunEvals", 10000);
-bestRss = Inf;
-thBest = starts(1, :);
-for si = 1:size(starts, 1)
-    [thTry, rssTry] = fminsearch(sseFcn, starts(si, :), fminOpts);
-    if rssTry < bestRss
-        bestRss = rssTry;
-        thBest = thTry;
-    end
-end
-
-kneeHz = 10 ^ thBest(2);
-aicKnee = nWide * log(bestRss / nWide) + 2 * 3;
-deltaAIC = aicKnee - aicFixed;
-
+nBins = numel(wideFrequency);
+aicPowerLaw = nBins * log(wide.rss / nBins) + 2 * 2;
+aicKnee = nBins * log(knee.rss / nBins) + 2 * 3;
+deltaAIC = aicKnee - aicPowerLaw;
 if deltaAIC < -10
     verdict = "strong";
 elseif deltaAIC < -2
@@ -181,16 +145,52 @@ else
     verdict = "none";
 end
 
-result.alphaStd = alphaStd;
-result.alphaWide = alphaWide;
-result.kneeHz = kneeHz;
-result.deltaAIC = deltaAIC;
-result.verdict = verdict;
-result.kneeInBand = kneeHz >= fBandLow && kneeHz <= fHigh;
-result.fHigh = fHigh;
-result.fBandLow = fBandLow;
-result.fWideLow = fWideLow;
-result.fRes = fs / nSamples;
-result.nSamples = nSamples;
+result = struct( ...
+    "alphaStd", standard.alpha, ...
+    "alphaWide", wide.alpha, ...
+    "kneeHz", knee.hz, ...
+    "deltaAIC", deltaAIC, ...
+    "verdict", verdict, ...
+    "kneeInBand", knee.hz >= fBandLow && knee.hz <= fHigh, ...
+    "fHigh", fHigh, ...
+    "fBandLow", fBandLow, ...
+    "fWideLow", fWideLow, ...
+    "fRes", fs / nSamples, ...
+    "nSamples", nSamples);
+end
 
+function model = fitPowerLaw(frequency, logPower)
+%FITPOWERLAW Straight line on log-log axes: exponent, offset and residual sum of squares.
+logFrequency = log10(frequency);
+line = polyfit(logFrequency, logPower, 1);
+model.alpha = -line(1);
+model.offset = line(2);
+fitted = model.offset - model.alpha * logFrequency;
+model.rss = sum((logPower - fitted) .^ 2);
+end
+
+function knee = fitKnee(frequency, logPower, powerLaw, kneeStartsHz)
+%FITKNEE Least-squares fit of the knee model, the best of several starting knee frequencies.
+%   The parameters are [offset, log10(knee in Hz), exponent]; the logarithm keeps the knee positive.
+settings = optimset("Display", "off", "TolFun", 1e-10, "TolX", 1e-10, "MaxFunEvals", 10000);
+squaredError = @(p) sum((logPower - kneeModel(p, frequency)) .^ 2);
+best = [powerLaw.offset, log10(kneeStartsHz(1)), powerLaw.alpha];
+knee.rss = Inf;
+for startHz = kneeStartsHz
+    start = [powerLaw.offset, log10(startHz), powerLaw.alpha];
+    [parameters, rss] = fminsearch(squaredError, start, settings);
+    if rss < knee.rss
+        knee.rss = rss;
+        best = parameters;
+    end
+end
+knee.hz = 10 ^ best(2);
+end
+
+function logPower = kneeModel(parameters, frequency)
+%KNEEMODEL log10 power of a spectrum that is flat below a knee and falls above it.
+offset = parameters(1);
+kneeSquared = 10 ^ (2 * parameters(2));
+alpha = parameters(3);
+logPower = offset - (alpha / 2) .* log10(kneeSquared + frequency .^ 2);
 end

@@ -1,156 +1,81 @@
-function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA(x, fs, fLow, fHigh, options)
-%ESTIMATEIRASA IRASA spectral-exponent and noise-magnitude estimator.
+function [alphaEst, sigmaEst, pFractal, fVec, ftInfo, pmInfo] = estimateIRASA( ...
+    x, fs, fLow, fHigh, options)
+%ESTIMATEIRASA Spectral exponent and noise magnitude with rhythmic peaks removed (IRASA).
 %
-% CHANGED IN v2.0.0 (bug fix): up to v1.2.0 this function did NOT remove oscillatory peaks. It took the PSD of each
-% resampled copy at its true rate (fs*h, fs/h) and interpolated back to
-% the same Hz axis, so peaks never moved and the median over Hset had
-% nothing to reject; the result was a PSD slope fit. The default is now
-% the Wen & Liu (2016) method. The old behaviour is kept only as
-% Resampling="legacy", for reproducing earlier results, and warns.
-%
-% SYNTAX:
 %   [alphaEst, sigmaEst] = estimateIRASA(x, fs, fLow, fHigh)
 %   [alphaEst, sigmaEst, pFractal, fVec] = estimateIRASA(x, fs, fLow, fHigh)
-%   [___] = estimateIRASA(___, Hset=customHset)
+%   [___] = estimateIRASA(___, Prewhiten=k)                       % recommended for steep spectra
+%   [___] = estimateIRASA(___, PSD="welch", Hset=1.1:0.05:1.9)
 %   [___, ftInfo] = estimateIRASA(___, CompareFieldTrip=true)
 %   [___, ftInfo, pmInfo] = estimateIRASA(___, ComparePMTM=true)
-%   [___] = estimateIRASA(___, Prewhiten=k)          % recommended for steep spectra
-%   [___] = estimateIRASA(___, PSD="welch")
-%   [___] = estimateIRASA(___, Resampling="legacy")  % pre-2.0 behaviour; warns
+%   [___] = estimateIRASA(___, Resampling="legacy")               % pre-2.0 behaviour; warns
+%
+% METHOD (irregular-resampling auto-spectral analysis, Wen & Liu 2016): resample x by h and by
+%   1/h for each h in Hset, and analyse every copy as if it were still sampled at fs. A peak at f0
+%   then moves to f0*h and f0/h, while a power law keeps its shape. The median over h of the
+%   geometric mean of each pair therefore keeps the power law and drops the peak. alphaEst is
+%   minus the slope of that spectrum on log-log axes over [fLow, fHigh].
 %
 % INPUTS:
-%   x     - Time series, real column vector
-%   fs    - Sampling rate in Hz
-%   fLow  - Lower bound of the log-log fitting band, Hz
-%   fHigh - Upper bound of the log-log fitting band, Hz
-%   Hset  - Name-value. Resampling ratio set for the IRASA median.
-%           Default 1.1:0.05:1.9.
-%   CompareFieldTrip - Name-value logical, default false. If true, also
-%           runs FieldTrip's ft_freqanalysis(method='irasa') on the same
-%           signal and band for comparison, returned in ftInfo.
-%   ComparePMTM - Name-value logical, default false. If true, also fits
-%           a direct log-log slope to the un-resampled PSD (pmtm, or
-%           Welch with PSD="welch"; recoloured if Prewhiten > 0) (no
-%           IRASA resampling-median step at all) over the same [fLow,
-%           fHigh] band, returned in pmInfo. This is the comparison that
-%           actually tests the resampling-median step in isolation:
-%           CompareFieldTrip varies the PSD estimator (pmtm vs Hanning
-%           FFT) while keeping resampling-median fixed, so HB-vs-FT
-%           agreement cannot rule out both sharing a resampling-median
-%           blind spot. ComparePMTM holds the PSD estimator fixed
-%           (pmtm, same as HB) and removes resampling-median entirely,
-%           isolating that step as the variable under test.
-%   PSD   - Name-value, "pmtm" (default) or
-%           "welch" (Hann, 50% overlap, segment min(1024, floor(N/2))
-%           samples at fs; resampled copies keep the same segment
-%           duration). Applies to every PSD inside IRASA and to pRaw.
-%   Prewhiten - Name-value, integer k in 0..3, default 0. Differences x
-%           k times before IRASA, then recolours pFractal and pRaw by
-%           1/(2 - 2cos(2*pi*f/fs))^k, so alphaEst is still the exponent
-%           of x. Removes the leakage that biases IRASA on steep,
-%           break-free spectra (see RANGE). Pick k = floor((alpha + 1)/2)
-%           from a rough alpha, or take the kUsed output of
-%           estimateWhittleAlpha. Errors if combined with CompareFieldTrip.
-%   Resampling - Name-value, "irasa" (default) or "legacy".
-%           "irasa" is the Wen & Liu (2016) method: each resampled copy
-%           is analysed as if still sampled at fs, so an oscillatory peak
-%           at f0 moves to f0*h and f0/h while a scale-free component
-%           keeps its shape, and the median over Hset rejects the peak.
-%           Requires fHigh*max(Hset) < fs/2 (errors if not); pFractal is
-%           NaN from fs/(2*max(Hset)) upward, where the up-sampled copies
-%           hold no signal, so sigmaEst covers only the range below it.
-%           "legacy" is the behaviour of v1.2.0 and earlier,
-%           bit for bit (with PSD and
-%           Prewhiten at their defaults). It is NOT IRASA: each resampled
-%           copy is labelled with its true rate (fs*h, fs/h), so every
-%           copy estimates the same spectrum at the same frequencies,
-%           peaks do not move and are not removed, and alphaEst is in
-%           effect a PSD slope fit (a 10 Hz sine 14.9 dB above the raw
-%           spectrum stays 14.7 dB above pFractal). Use it only to
-%           reproduce earlier results. It raises the warning
-%           estimateIRASA:legacyResampling on every call.
+%   x     - Time series, real column vector. Its mean is removed first (not under "legacy").
+%   fs    - Sampling rate, Hz.
+%   fLow  - Lower edge of the fitting band, Hz.
+%   fHigh - Upper edge of the fitting band, Hz; fHigh*max(Hset) must be below fs/2.
+%   Hset       - Resampling factors (default 1.1:0.05:1.9).
+%   PSD        - Spectrum estimator, for every copy: "pmtm" (default, multitaper) or "welch"
+%                (Hann, 50% overlap, segments of min(1024, floor(N/2)) samples).
+%   Prewhiten  - Integer k from 0 to 3 (default 0). Differences x k times first and corrects the
+%                spectra for it, so alphaEst is still the exponent of x. This removes the leakage
+%                that biases steep spectra. Take k = floor((alpha + 1)/2) from a rough alpha, or
+%                kUsed from estimateWhittleAlpha.
+%   Resampling - "irasa" (default) or "legacy", the behaviour up to v1.2.0, which is NOT IRASA:
+%                each copy keeps its true rate, so peaks do not move and are not removed, and
+%                alphaEst is in effect a slope fit to the spectrum. Kept only to reproduce
+%                earlier results; warns on every call.
+%   CompareFieldTrip - true: also run FieldTrip's IRASA on the same signal and band (ftInfo).
+%                It changes only the taper (one Hann window over the record), so agreement does
+%                not test the resampling step. Not available with Prewhiten.
+%   ComparePMTM - true: also fit the slope of the spectrum without any resampling (pmInfo). The
+%                spectrum is the same one IRASA uses, so this isolates the resampling step; it
+%                is not an independent check, and agreement does not validate alphaEst.
 %
 % OUTPUTS:
-%   alphaEst - Spectral exponent (homebrew IRASA estimate)
-%   sigmaEst - Noise magnitude, sqrt(integrated fractal PSD * 2), where
-%              the integral is taken over the full available frequency
-%              range of the fractal PSD estimate (all valid bins), NOT
-%              restricted to [fLow, fHigh] -- that band is used only for
-%              the alpha log-log fit. Do not expect sigmaEst to equal
-%              std(x); it is a spectral-magnitude estimate, not a
-%              reconstruction of the time-domain standard deviation.
-%              With the default Resampling="irasa" the valid bins stop
-%              below fs/(2*max(Hset)), so sigmaEst is smaller than under
-%              "legacy", which integrated up to fs/2.
-%   pFractal - Aperiodic PSD, linear units, geometric median across
-%              h-pairs (same length as fVec)
-%   fVec     - Frequency axis, Hz
-%   ftInfo   - Struct, populated only when CompareFieldTrip=true:
-%       .available - logical, whether FieldTrip was found on the path
-%       .alphaFT   - FieldTrip's recovered alpha (NaN if unavailable or
-%                    the fit failed)
-%       .gapHBFT   - abs(alphaEst - alphaFT) (NaN if either is NaN)
-%       .message   - string, empty on success; explains why
-%                    available=false or alphaFT=NaN otherwise
-%       When CompareFieldTrip=false (default), ftInfo is returned as a
-%       struct with available=false and message="CompareFieldTrip not requested".
-%   pmInfo   - Struct, populated only when ComparePMTM=true:
-%       .available - logical, always true when requested (no external
-%                    dependency; pmtm ships with Signal Processing
-%                    Toolbox, already required by the core estimator)
-%       .alphaPM   - direct pmtm log-log slope estimate, no resampling
-%                    (NaN if fewer than 3 valid bins in [fLow, fHigh])
-%       .gapHBPM   - abs(alphaEst - alphaPM) (NaN if either is NaN)
-%       .message   - string, empty on success; explains why alphaPM=NaN
-%                    otherwise
-%       When ComparePMTM=false (default), pmInfo is returned as a
-%       struct with available=false and message="ComparePMTM not requested".
+%   alphaEst - Spectral exponent, S(f) ~ f^(-alphaEst). NaN with fewer than 3 usable bins.
+%   sigmaEst - Noise magnitude: the SD of the power-law part, sqrt(integral of pFractal) over all
+%              its valid bins, not only the fitting band. The bins stop below fs/(2*max(Hset)), so
+%              it is close to the SD of steep noise and below that of shallow noise (0.73 of it
+%              for white noise). Under "legacy" it is sqrt(2) times larger, as in v1.x.
+%   pFractal - Power-law part of the spectrum, linear units, same length as fVec. NaN from
+%              fs/(2*max(Hset)) upwards, where the resampled copies hold no signal.
+%   fVec     - Frequency axis, Hz.
+%   ftInfo   - Struct: available (FieldTrip was found), alphaFT, gapHBFT = |alphaEst - alphaFT|,
+%              message (why alphaFT is NaN; empty on success).
+%   pmInfo   - Struct: available, alphaPM, gapHBPM = |alphaEst - alphaPM|, message.
 %
-% RANGE (validation/irasaOptions/checkIRASAOptions_v002 and reportIRASAOptions_v002, N 3000,
-% band 1-20 Hz, fs 100 and 240, alpha 1.5-5.5, 10 series per cell, peak-free noise; measured
-% 2026-11-21 under the default Resampling="irasa", with "legacy" run on the same series):
-%   The default (pmtm, no prewhitening) depends on the noise, not just
-%   on alpha. On noise with a low-frequency break (noiseXu default Phi)
-%   it is within +/-0.12 to alpha 5.5. On break-free noise (exact
-%   integrated fGn, or noiseXu Phi = 1) it overshoots from alpha 3.5 at
-%   fs 240 (+0.5 to +0.6 at 3.5, +1.7 to +2.0 at 4.5) and collapses at
-%   alpha 5.5, fs 100 (-2.1). PSD="welch" alone reduces but does not
-%   remove this (+0.3 to +0.5 at alpha >= 4.5). Prewhiten=k, with either
-%   PSD, keeps the bias within +/-0.29 on all three generators
-%   (estimateWhittleAlpha: +/-0.22 on the same series). For real data,
-%   where you do not know whether there is a break, use Prewhiten for
-%   alpha above about 3, or use estimateWhittleAlpha.
-%   On these peak-free series "legacy" gives nearly the same figures
-%   (at most 0.19 apart in any cell; prewhitened worst case 0.23), so
-%   the advice above holds for both. What separates them is peak
-%   removal, which these series do not test (see the tests).
-%   ComparePMTM is NOT an independent check of the default: it fits the
-%   same un-resampled pmtm PSD, so it shares the leakage, and agreement
-%   with alphaEst does not validate it on steep spectra. CompareFieldTrip
-%   changes only the taper (one whole-record Hann) and keeps IRASA.
-%   FieldTrip implements "irasa", so CompareFieldTrip compares like with like.
-
-% FIELDTRIP DEPENDENCY POLICY:
-%   CompareFieldTrip defaults to false, so estimateIRASA has no hard
-%   FieldTrip dependency for its core (homebrew) estimate. Requesting
-%   CompareFieldTrip=true without FieldTrip on the path does NOT error --
-%   it returns ftInfo.available=false with an explanatory message and a
-%   visible warning banner (Fail Loud, Never Fake: the degraded mode is
-%   disclosed, not silently skipped). The `which('ft_defaults')` gate
-%   (not `which('ft_freqanalysis')`) is used to detect FieldTrip
-%   availability: ft_freqanalysis.m sits in the FieldTrip root
-%   and `which` can find it before ft_defaults has run, but FieldTrip's
-%   internal private/ utility calls will still fail until ft_defaults has
-%   added them to the path. Checking for ft_defaults itself is the
-%   correct availability test.
+% RANGE (validation/measuredLimits.md): on noise with a low-frequency break the default is within
+%   0.12 up to alpha 5.5. On break-free noise it is biased from alpha 3.5 upwards, by up to 2.
+%   Prewhiten=k keeps the bias within 0.29 on both. You do not know which kind real data are, so
+%   above alpha of about 3 use Prewhiten, or estimateWhittleAlpha.
+%
+% ERRORS: estimateIRASA:irasaBand (fHigh too high for Hset), prewhitenFieldTrip, short.
+% WARNINGS: estimateIRASA:legacyResampling, NoFieldTrip, FieldTripIncomplete (FieldTrip was asked
+%   for but not found; ftInfo.available is then false), FieldTripFailed (it was found but its
+%   analysis failed; ftInfo.alphaFT is then NaN).
+%
+% EXAMPLE:
+%   x = noiseXu(3000, 2, 1, 240) + sin(2*pi*10*(1:3000)'/240);
+%   alphaEst = estimateIRASA(x, 240, 1, 20);         % close to 2 despite the 10 Hz peak
+%
+% REFERENCE:
+%   Wen, H., & Liu, Z. (2016). Separating Fractal and Oscillatory Components in the Power
+%     Spectrum of Neurophysiological Signal. Brain Topography, 29(1), 13-26.
+%     https://doi.org/10.1007/s10548-015-0448-0
+%
+% Requires Signal Processing Toolbox.
 %
 % See also: noiseXu, checkSpectralKnee, estimateWhittleAlpha
 %
 % Toolbox: fractalnoise
-% Citation: Wen, H., & Liu, Z. (2016). Separating Fractal and
-%   Oscillatory Components in the Power Spectrum of Neurophysiological
-%   Signal. Brain Topography, 29(1), 13-26.
-%   https://doi.org/10.1007/s10548-015-0448-0
 
 arguments
     x (:, 1) double
@@ -161,20 +86,25 @@ arguments
     options.CompareFieldTrip (1, 1) logical = false
     options.ComparePMTM (1, 1) logical = false
     options.PSD (1, 1) string {mustBeMember(options.PSD, ["pmtm", "welch"])} = "pmtm"
-    options.Prewhiten (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeLessThanOrEqual(options.Prewhiten, 3)} = 0
-    options.Resampling (1, 1) string {mustBeMember(options.Resampling, ["irasa", "legacy"])} = "irasa"
+    options.Prewhiten (1, 1) double ...
+        {mustBeInteger, mustBeNonnegative, mustBeLessThanOrEqual(options.Prewhiten, 3)} = 0
+    options.Resampling (1, 1) string ...
+        {mustBeMember(options.Resampling, ["irasa", "legacy"])} = "irasa"
 end
 
+%% Check the inputs
 if options.Resampling == "legacy"
     warning("estimateIRASA:legacyResampling", "%s", ...
-        "Resampling=""legacy"" is the pre-2.0.0 behaviour and is not IRASA: it does not remove oscillatory " + ...
-        "peaks (alphaEst is a PSD slope fit). Use it only to reproduce earlier results.");
+        "Resampling=""legacy"" is the pre-2.0.0 behaviour and is not IRASA: it does not " + ...
+        "remove oscillatory peaks (alphaEst is a PSD slope fit). Use it only to reproduce earlier results.");
 end
 
-if options.Resampling == "irasa" && fHigh * max(options.Hset) >= fs / 2
+highestNeeded = fHigh * max(options.Hset);
+if options.Resampling == "irasa" && highestNeeded >= fs / 2
     error("estimateIRASA:irasaBand", ...
-        "Resampling=""irasa"" needs fHigh*max(Hset) < fs/2 (got %g*%g = %g Hz, fs/2 = %g Hz). Lower fHigh or max(Hset).", ...
-        fHigh, max(options.Hset), fHigh * max(options.Hset), fs / 2);
+        "Resampling=""irasa"" needs fHigh*max(Hset) < fs/2 (got %g*%g = %g Hz, " + ...
+        "fs/2 = %g Hz). Lower fHigh or max(Hset).", ...
+        fHigh, max(options.Hset), highestNeeded, fs / 2);
 end
 
 if options.CompareFieldTrip && options.Prewhiten > 0
@@ -183,240 +113,210 @@ if options.CompareFieldTrip && options.Prewhiten > 0
         "compared with a prewhitened estimate. Use Prewhiten=0 with CompareFieldTrip.");
 end
 if numel(x) - options.Prewhiten < 8
-    error("estimateIRASA:short", "Series too short (N = %d) for Prewhiten = %d.", numel(x), options.Prewhiten);
+    error("estimateIRASA:short", "Series too short (N = %d) for Prewhiten = %d.", ...
+        numel(x), options.Prewhiten);
 end
 
-[alphaEst, sigmaEst, pFractal, fVec, pRaw] = estimateIRASACore(x, fs, fLow, fHigh, options.Hset, options.PSD, options.Prewhiten, options.Resampling);
+%% Power-law part of the spectrum, and its slope and size
+if options.Resampling == "irasa"
+    x = x - mean(x);                                 % resampling a constant offset leaves edge steps
+end
+spectrum = irasaSpectrum(x, fs, options);
+fVec = spectrum.frequency;
+pFractal = spectrum.fractalPower;
+alphaEst = fitExponent(fVec, pFractal, fLow, fHigh);
+if isnan(alphaEst)
+    sigmaEst = NaN;
+else
+    sigmaEst = noiseMagnitude(fVec, pFractal, options.Resampling);
+end
 
+%% Optional comparisons
 if options.CompareFieldTrip
-    ftInfo = estimateIRASAFieldTripCompare(x, fs, fLow, fHigh, options.Hset, alphaEst);
+    ftInfo = compareFieldTrip(x, fs, fLow, fHigh, options.Hset, alphaEst);
 else
     ftInfo = struct("available", false, "alphaFT", NaN, "gapHBFT", NaN, ...
         "message", "CompareFieldTrip not requested");
 end
-
 if options.ComparePMTM
-    pmInfo = estimateIRASAPmtmCompare(fVec, pRaw, fLow, fHigh, alphaEst);
+    pmInfo = comparePlainSlope(spectrum, fLow, fHigh, alphaEst);
 else
     pmInfo = struct("available", false, "alphaPM", NaN, "gapHBPM", NaN, ...
         "message", "ComparePMTM not requested");
 end
-
 end
 
-function pmInfo = estimateIRASAPmtmCompare(fVec, pRaw, fLow, fHigh, alphaEst)
-%ESTIMATEIRASAPMTMCOMPARE Direct pmtm log-log slope, no resampling-median.
-%   Uses the same un-resampled pmtm PSD (pRaw, fVec) that
-%   estimateIRASACore already computes once at h=1 before entering the
-%   resampling-median loop -- no extra pmtm call. Isolates the
-%   resampling-median step as the variable under test against alphaEst.
+function spectrum = irasaSpectrum(x, fs, options)
+%IRASASPECTRUM Spectrum of x and its power-law part, by IRASA.
+%   Returns a struct: frequency, rawPower (no resampling) and fractalPower. With Prewhiten = k,
+%   x is differenced k times and both spectra are corrected for that.
+%
+%   In "irasa" mode the copies are analysed at the nominal rate fs, so the copy resampled up shows
+%   the spectrum of x at f*h and the copy resampled down shows it at f/h. In "legacy" mode they
+%   are analysed at their true rates and both show it at f.
+isIrasa = options.Resampling == "irasa";
+hSet = options.Hset;
+k = options.Prewhiten;
+for j = 1:k
+    x = diff(x);
+end
+nSamples = numel(x);
+welchLength = min(1024, floor(nSamples / 2));
+[rawPower, frequency] = powerSpectrum(x, fs, options.PSD, welchLength);
 
-fitMask = fVec >= fLow & fVec <= fHigh & ~isnan(pRaw) & pRaw > 0;
-if sum(fitMask) < 3
-    pmInfo = struct("available", true, "alphaPM", NaN, "gapHBPM", NaN, ...
-        "message", "PMTM fit failed: fewer than 3 valid bins in fitting band");
+% Effect of differencing k times on the power at frequency f
+differencingGain = @(f) (2 - 2 * cos(2 * pi * f / fs)) .^ k;
+
+pairMeans = nan(numel(frequency), numel(hSet));
+for i = 1:numel(hSet)
+    h = hSet(i);
+    up = resample(x, round(h * 1000), 1000);
+    down = resample(x, 1000, round(h * 1000));
+    if isIrasa
+        [upPower, upFrequency] = powerSpectrum(up, fs, options.PSD, welchLength);
+        [downPower, downFrequency] = powerSpectrum(down, fs, options.PSD, welchLength);
+    else
+        % True rates, and Welch segments of the same duration rather than the same length
+        upLength = round(welchLength * numel(up) / nSamples);
+        downLength = round(welchLength * numel(down) / nSamples);
+        [upPower, upFrequency] = powerSpectrum(up, fs * h, options.PSD, upLength);
+        [downPower, downFrequency] = powerSpectrum(down, fs / h, options.PSD, downLength);
+    end
+    upPower = interp1(upFrequency, upPower, frequency, "linear", NaN);
+    downPower = interp1(downFrequency, downPower, frequency, "linear", NaN);
+    pairMeans(:, i) = sqrt(upPower .* downPower);
+
+    if isIrasa && k > 0
+        % The gain is not a power law, so correct each pair at its own frequencies, before the median
+        pairGain = sqrt(differencingGain(frequency / h) .* differencingGain(frequency * h));
+        pairMeans(:, i) = divideByGain(pairMeans(:, i), pairGain);
+    end
+end
+
+fractalPower = median(pairMeans, 2, "omitnan");
+if isIrasa
+    fractalPower(frequency * max(hSet) >= fs / 2) = NaN;     % no signal in the copies up here
+end
+if k > 0
+    gain = differencingGain(frequency);
+    rawPower = divideByGain(rawPower, gain);
+    if ~isIrasa
+        fractalPower = divideByGain(fractalPower, gain);
+    end
+end
+spectrum = struct("frequency", frequency, "rawPower", rawPower, "fractalPower", fractalPower);
+end
+
+function powerDensity = divideByGain(powerDensity, gain)
+%DIVIDEBYGAIN Undo the effect of differencing; NaN where the gain is zero (at 0 Hz).
+gain(gain == 0) = NaN;                               % exactly zero, only at 0 Hz
+powerDensity = powerDensity ./ gain;
+end
+
+function [powerDensity, frequency] = powerSpectrum(x, fs, method, welchLength)
+%POWERSPECTRUM Multitaper or Welch spectrum. welchLength is the Welch segment, in samples.
+x = x(:);
+if method == "pmtm"
+    [powerDensity, frequency] = pmtm(x, 4, [], fs);
+else
+    segmentLength = min(numel(x), welchLength);
+    window = hann(segmentLength, "periodic");
+    nFft = max(256, 2 ^ nextpow2(segmentLength));
+    [powerDensity, frequency] = pwelch(x, window, floor(segmentLength / 2), nFft, fs);
+end
+end
+
+function alpha = fitExponent(frequency, powerDensity, fLow, fHigh)
+%FITEXPONENT Minus the log-log slope over [fLow, fHigh]; NaN with fewer than 3 usable bins.
+usable = frequency >= fLow & frequency <= fHigh & ~isnan(powerDensity) & powerDensity > 0;
+if sum(usable) < 3
+    alpha = NaN;
     return
 end
+fitted = polyfit(log10(frequency(usable)), log10(powerDensity(usable)), 1);
+alpha = -fitted(1);
+end
 
-pFit = polyfit(log10(fVec(fitMask)), log10(pRaw(fitMask)), 1);
-alphaPM = -pFit(1);
+function sigma = noiseMagnitude(frequency, powerDensity, resampling)
+%NOISEMAGNITUDE Square root of the integral of the spectrum over every valid bin.
+%   The spectrum is one-sided, so its integral is the variance. Versions before 2.1.0 doubled it;
+%   "legacy" still does, to reproduce earlier results.
+valid = ~isnan(powerDensity) & powerDensity > 0;
+variance = trapz(frequency(valid), powerDensity(valid));
+if resampling == "legacy"
+    variance = 2 * variance;
+end
+sigma = sqrt(max(variance, 0));
+end
 
-if isfinite(alphaEst) && isfinite(alphaPM)
-    gapHBPM = abs(alphaEst - alphaPM);
+function gap = absoluteGap(a, b)
+%ABSOLUTEGAP |a - b|, or NaN when either is not finite.
+if isfinite(a) && isfinite(b)
+    gap = abs(a - b);
 else
-    gapHBPM = NaN;
+    gap = NaN;
+end
 end
 
-pmInfo = struct("available", true, "alphaPM", alphaPM, "gapHBPM", gapHBPM, ...
-    "message", "");
-
+function pmInfo = comparePlainSlope(spectrum, fLow, fHigh, alphaEst)
+%COMPAREPLAINSLOPE Slope of the spectrum before any resampling (ComparePMTM).
+alphaPM = fitExponent(spectrum.frequency, spectrum.rawPower, fLow, fHigh);
+message = "";
+if isnan(alphaPM)
+    message = "PMTM fit failed: fewer than 3 valid bins in fitting band";
+end
+pmInfo = struct("available", true, "alphaPM", alphaPM, ...
+    "gapHBPM", absoluteGap(alphaEst, alphaPM), "message", message);
 end
 
-function ftInfo = estimateIRASAFieldTripCompare(x, fs, fLow, fHigh, hset, alphaEst)
-%ESTIMATEIRASAFIELDTRIPCOMPARE Optional FieldTrip IRASA comparison panel.
-%   Availability gate: check ft_defaults,
-%   not ft_freqanalysis (see FIELDTRIP DEPENDENCY POLICY above).
-
+function ftInfo = compareFieldTrip(x, fs, fLow, fHigh, hSet, alphaEst)
+%COMPAREFIELDTRIP FieldTrip's own IRASA on the same signal and band (CompareFieldTrip).
+%   Looks for ft_defaults, not ft_freqanalysis: MATLAB can find ft_freqanalysis before
+%   ft_defaults has run, but FieldTrip's private functions then still fail.
+ftInfo = struct("available", false, "alphaFT", NaN, "gapHBFT", NaN, "message", "");
 if isempty(which("ft_defaults"))
     warning("estimateIRASA:NoFieldTrip", "%s", ...
         "CompareFieldTrip=true requested but FieldTrip not found on path " + ...
         "(checked for ft_defaults). Returning ftInfo.available=false. " + ...
         "Install from https://www.fieldtriptoolbox.org and addpath the " + ...
         "FieldTrip root folder to enable this comparison.");
-    ftInfo = struct("available", false, "alphaFT", NaN, "gapHBFT", NaN, ...
-        "message", "FieldTrip not found on path (ft_defaults absent)");
+    ftInfo.message = "FieldTrip not found on path (ft_defaults absent)";
     return
 end
-
-ft_defaults;
+ft_defaults();
 if isempty(which("ft_freqanalysis"))
     warning("estimateIRASA:FieldTripIncomplete", "%s", ...
         "ft_defaults ran but ft_freqanalysis still not found -- check your " + ...
         "FieldTrip installation. Returning ftInfo.available=false.");
-    ftInfo = struct("available", false, "alphaFT", NaN, "gapHBFT", NaN, ...
-        "message", "ft_defaults ran but ft_freqanalysis not found");
+    ftInfo.message = "ft_defaults ran but ft_freqanalysis not found";
     return
 end
 
-N = numel(x);
-ftData.trial = {x(:)'};
-ftData.time = {(0:N - 1) / fs};
-ftData.fsample = fs;
-ftData.label = {'ch1'};
-ftData.sampleinfo = [1, N]; %#ok<STRNU> ftData used inside evalc() string below; analyzer cannot trace it. Also avoids FieldTrip's fixsampleinfo reconstruction warning.
-% FieldTrip's internal validation requires char vectors here, not string
-% objects -- {"ch1"} throws "Cell array input must be a cell array of
-% character vectors" inside ft_freqanalysis. Single-quoted char literal
-% is required, not a style choice.
+% FieldTrip needs char vectors, not strings
+nSamples = numel(x);
+data.trial = {x(:)'};
+data.time = {(0:nSamples - 1) / fs};
+data.fsample = fs;
+data.label = {'ch1'};
+data.sampleinfo = [1, nSamples]; %#ok<STRNU> used in evalc below; given to avoid a FieldTrip warning
+settings.method = 'irasa';
+settings.output = 'fractal';
+settings.foilim = [fLow fHigh];
+settings.taper = 'hanning';
+settings.pad = 'nextpow2';
+settings.hset = hSet;
+settings.keeptrials = 'no'; %#ok<STRNU> used in evalc below
 
-ftCfg = [];
-ftCfg.method = 'irasa';
-ftCfg.output = 'fractal';
-ftCfg.foilim = [fLow fHigh];
-ftCfg.taper = 'hanning';
-ftCfg.pad = 'nextpow2';
-ftCfg.hset = hset;
-ftCfg.keeptrials = 'no';
-
-alphaFT = NaN;
-message = "";
+ftInfo.available = true;
 try
-    [~, ftFreq] = evalc("ft_freqanalysis(ftCfg, ftData)");
-    fFT = ftFreq.freq;
-    pFT = squeeze(ftFreq.powspctrm);
-    fitMask = fFT >= fLow & fFT <= fHigh & ~isnan(pFT) & pFT > 0;
-    if sum(fitMask) >= 3
-        pFit = polyfit(log10(fFT(fitMask)), log10(pFT(fitMask)), 1);
-        alphaFT = -pFit(1);
-    else
-        message = "FieldTrip fit failed: fewer than 3 valid bins in fitting band";
+    [~, result] = evalc("ft_freqanalysis(settings, data)");      % evalc hides its printed log
+    ftInfo.alphaFT = fitExponent(result.freq, squeeze(result.powspctrm), fLow, fHigh);
+    if isnan(ftInfo.alphaFT)
+        ftInfo.message = "FieldTrip fit failed: fewer than 3 valid bins in fitting band";
     end
-catch ME
-    message = "FieldTrip call failed: " + string(ME.message);
+catch failure
+    ftInfo.message = "FieldTrip call failed: " + string(failure.message);
+    warning("estimateIRASA:FieldTripFailed", "%s Returning ftInfo.alphaFT = NaN.", ftInfo.message);
 end
-
-if isfinite(alphaEst) && isfinite(alphaFT)
-    gapHBFT = abs(alphaEst - alphaFT);
-else
-    gapHBFT = NaN;
-end
-
-ftInfo = struct("available", true, "alphaFT", alphaFT, "gapHBFT", gapHBFT, ...
-    "message", message);
-
-end
-
-function [alphaEst, sigmaEst, pFractal, fVec, pRaw] = estimateIRASACore(x, fs, fLow, fHigh, hset, psdMethod, k, resampling)
-%ESTIMATEIRASACORE The IRASA algorithm, bundled as a local function.
-%   With resampling="legacy", psdMethod="pmtm" and k=0 the output is
-%   bit-identical to that of v1.2.0 and earlier, which labels the resampled
-%   copies with their true rates and so does not remove peaks (see the main
-%   help).
-%
-%   psdMethod="welch": every PSD (original, up- and down-sampled) is a
-%   Hann-window Welch estimate with 50% overlap and the same segment
-%   DURATION, so all three share one frequency resolution. Segment length
-%   at fs is min(1024, floor(N/2)) samples (the stage-1 validation grid).
-%
-%   k > 0: x is differenced k times before IRASA, and pFractal and pRaw
-%   are recoloured by 1/(2 - 2cos(2*pi*f/fs))^k before the fit, so
-%   alphaEst is the exponent of x itself. The DC bin is set to NaN
-%   (division by zero there), so sigmaEst excludes it.
-%
-%   resampling="irasa": the resampled copies are analysed at the NOMINAL
-%   rate fs (Wen & Liu 2016), so peaks move by h and 1/h and the median
-%   rejects them. The up-sampled copy then shows the true spectrum at
-%   f*h and the down-sampled copy at f/h. With k > 0 the differencing
-%   gain is not scale-free, so each h column is recoloured by its own
-%   sqrt(gain(f/h)*gain(f*h)) BEFORE the median (exact), not by gain(f)
-%   after it. Bins at or above fs/(2*max(hset)) are set to NaN.
-%
-%   pRaw (fifth output) is the un-resampled h=1 PSD, computed here
-%   regardless (needed for fVec). Kept and returned so ComparePMTM can
-%   reuse it without a second PSD call.
-
-for j = 1:k
-    x = diff(x);
-end
-
-[pRaw, fVec] = psdLocal(x, fs, psdMethod, numel(x));
-nF = numel(fVec);
-geoMeans = nan(nF, numel(hset));
-isIrasa = resampling == "irasa";
-gainAt = @(f) (2 - 2 * cos(2 * pi * f / fs)) .^ k;
-
-for hi = 1:numel(hset)
-    h = hset(hi);
-
-    xUp = resample(x, round(h * 1000), 1000);
-    xDn = resample(x, 1000, round(h * 1000));
-    if isIrasa
-        [pU, fU] = psdNominalLocal(xUp(:), fs, psdMethod, numel(x));
-        [pD, fD] = psdNominalLocal(xDn(:), fs, psdMethod, numel(x));
-    else
-        [pU, fU] = psdLocal(xUp(:), fs * h, psdMethod, numel(x));
-        [pD, fD] = psdLocal(xDn(:), fs / h, psdMethod, numel(x));
-    end
-    pUI = interp1(fU, pU, fVec, 'linear', NaN);
-    pDI = interp1(fD, pD, fVec, 'linear', NaN);
-
-    geoMeans(:, hi) = sqrt(pUI .* pDI);
-    if isIrasa && k > 0
-        gainH = sqrt(gainAt(fVec / h) .* gainAt(fVec * h));
-        gainH(gainH == 0) = NaN;
-        geoMeans(:, hi) = geoMeans(:, hi) ./ gainH;
-    end
-end
-
-pFractal = median(geoMeans, 2, 'omitnan');
-if isIrasa
-    pFractal(fVec * max(hset) >= fs / 2) = NaN;
-end
-
-if k > 0
-    gain = gainAt(fVec);
-    gain(gain == 0) = NaN;
-    if ~isIrasa
-        pFractal = pFractal ./ gain;
-    end
-    pRaw = pRaw ./ gain;
-end
-
-fitMask = fVec >= fLow & fVec <= fHigh & ~isnan(pFractal) & pFractal > 0;
-if sum(fitMask) < 3
-    alphaEst = NaN;
-    sigmaEst = NaN;
-    return
-end
-pFit = polyfit(log10(fVec(fitMask)), log10(pFractal(fitMask)), 1);
-alphaEst = -pFit(1);
-
-validMask = ~isnan(pFractal) & pFractal > 0;
-noiseVar = trapz(fVec(validMask), pFractal(validMask)) * 2;
-sigmaEst = sqrt(max(noiseVar, 0));
-
-end
-
-function [p, f] = psdLocal(x, fsLocal, psdMethod, nOrig)
-%PSDLOCAL PSD of one (possibly resampled) series.
-if psdMethod == "pmtm"
-    [p, f] = pmtm(x, 4, [], fsLocal);
-else
-    % Segment length at the original fs is min(1024, floor(nOrig/2)) samples;
-    % resampled series scale it by their length ratio, keeping the same
-    % segment DURATION and hence the same frequency resolution.
-    L = min(numel(x), round(min(1024, floor(nOrig / 2)) * numel(x) / nOrig));
-    [p, f] = pwelch(x, hann(L, 'periodic'), floor(L / 2), max(256, 2 ^ nextpow2(L)), fsLocal);
-end
-end
-
-function [p, f] = psdNominalLocal(x, fs, psdMethod, nOrig)
-%PSDNOMINALLOCAL PSD of a resampled series at the NOMINAL rate fs (Resampling="irasa").
-%   Welch keeps the same segment LENGTH in samples as the un-resampled PSD, so every copy shares its frequency grid.
-if psdMethod == "pmtm"
-    [p, f] = pmtm(x, 4, [], fs);
-else
-    L = min(numel(x), min(1024, floor(nOrig / 2)));
-    [p, f] = pwelch(x, hann(L, 'periodic'), floor(L / 2), max(256, 2 ^ nextpow2(L)), fs);
-end
+ftInfo.gapHBFT = absoluteGap(alphaEst, ftInfo.alphaFT);
 end

@@ -14,6 +14,17 @@ classdef testNoiseXu < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testOverflowIsAnError(testCase)
+            rng(1);
+            testCase.verifyError(@() noiseXu(3000, 400, 1, 100, Phi=1), "noiseXu:nonFinite");
+        end
+
+        function testAmplitudeIsTheStandardDeviation(testCase)
+            % An amplitude other than 1, because at 1 a generator that ignored it would pass too.
+            rng(2);
+            testCase.verifyEqual(std(noiseXu(500, 2, 2.5)), 2.5, "RelTol", 1e-9);
+        end
+
         function testZeroAmplitudeReturnsExactZeros(testCase)
             z = noiseXu(50, 1.0, 0);
             testCase.verifyTrue(all(z == 0));

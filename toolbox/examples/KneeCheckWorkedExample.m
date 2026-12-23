@@ -1,5 +1,5 @@
 %[text] # `checkSpectralKnee` Worked Example: Synthetic Ground Truth
-%[text] `checkSpectralKnee` applies the Lorentzian knee diagnostic of Preston, Smith & Voytek (2026) to one residual. This example tests it against **synthetic data with an exactly known ground-truth knee**, so its verdicts and recovered numbers can be checked, in three cases: a knee below the fitting band, a knee inside it, and no knee.
+%[text] `checkSpectralKnee` compares two shapes for the spectrum of one residual: a power law, and a power law that is flat below a knee. Preston, Smith & Voytek (2026) warn that IRASA assumes no knee. The knee model has the form of the generalised Gauss-Markov spectrum (Xu 2019, eq. 8, the noise `noiseXu` makes) at frequencies well below fs/2. Donoghue et al. (2020, eq. 3) use a related form, log10(k + f^a), which agrees with this one only at a slope of 2. This example tests it against **synthetic data with an exactly known ground-truth knee**, so its verdicts and recovered numbers can be checked, in three cases: a knee below the fitting band, a knee inside it, and no knee.
 %[text] ## Background: why check for a knee at all
 %[text] IRASA (used by `estimateIRASA`) assumes its input is scale-free -- a pure power-law spectrum with no preferred timescale. Real electrophysiological and, potentially, kinematic signals can instead follow a **Lorentzian** form: flat below a "knee frequency" `f_knee`, decaying as a power law above it. If a knee falls inside the fitting band, IRASA's alpha estimate is biased by the flat-to-decaying transition it's straddling.
 %[text] `checkSpectralKnee` answers two questions for a single residual: (1) is there statistical support for a knee at all (via AIC comparison against a plain fixed power-law model), and (2), if so, does that knee fall inside the band you're fitting alpha over?
@@ -42,7 +42,9 @@ fprintf("No knee:        verdict=%-9s deltaAIC=%8.2f  kneeHz=%.4f\n", ...
     resultFlat.verdict, resultFlat.deltaAIC, resultFlat.kneeHz);
 %[text] deltaAIC near +2 (the pure parameter-penalty signature), fitted knee collapsed to (near) zero.
 %[text] ## Takeaway for using this function
-%[text] - A "none" verdict means treat the fixed power-law alpha estimate as reliable for that residual.
+%[text] - A "none" verdict means only that no knee was found. It does not make the exponent reliable: on steep noise IRASA can still be wrong by up to 2 (RANGE in the `estimateIRASA` help).
+%[text] - Do not run it on a residual of `harmonicTemplate`: the template removes power at and below the tracing frequency, which makes this very bend (`validation/checkTemplateKnee.m`).
+%[text] - The check itself uses IRASA without differencing, so on recorded data it is unreliable above a slope of about 3. Cases 1 and 2 work at alpha 4.5 because their series come from `fftnoise`: they are periodic, so their ends meet and the spectrum does not leak.
 %[text] - A "marginal" or "strong" verdict with `kneeInBand=false` means a knee exists but isn't biasing your alpha fit -- informative, not alarming (Case 1 above).
 %[text] - A "marginal" or "strong" verdict with `kneeInBand=true` is the case that actually warrants caution -- Case 2 above quantifies exactly how much bias that can mean.
 %[text] - Run this per trial, not on a single pooled PSD across many trials: pooling across trials with different structure can produce spurious or boundary-artefact knee fits. \
