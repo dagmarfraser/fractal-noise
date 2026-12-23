@@ -1,15 +1,15 @@
 function out = buildToolbox(version)
 %BUILDTOOLBOX Package toolbox/ as release/Fractal Noise Toolbox.mltbx (saved build script).
-%   out = buildToolbox("2.0.0") rebuilds the .mltbx with the same GUID as v1.1.0, minimum
-%   release R2025a, and the current description. Overwrites release/Fractal Noise Toolbox.mltbx
+%   out = buildToolbox() builds the .mltbx for minimum release R2025a. The ID is the one
+%   File Exchange holds for this toolbox; it refuses any other. Overwrites release/Fractal Noise Toolbox.mltbx
 %   (git tags/releases hold old versions). Attach the output to the GitHub Release so File Exchange
 %   picks up this exact package.
 arguments
-    version (1,1) string = "2.0.0"
+    version (1,1) string = "2.1.1"
 end
 root = fileparts(fileparts(mfilename('fullpath')));
 tb   = fullfile(root, 'toolbox');
-o = matlab.addons.toolbox.ToolboxOptions(tb, "f070d0f9-6828-49e2-9178-1861e71f6fe2");
+o = matlab.addons.toolbox.ToolboxOptions(tb, "ffe3d867-fed1-4548-ab5c-62c2b28fdeda");
 o.ToolboxName    = "Fractal Noise Toolbox";
 o.ToolboxVersion = version;
 o.Summary        = "Generate, shape, estimate, and diagnose 1/f^alpha (fractal) noise in MATLAB.";

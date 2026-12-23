@@ -3,6 +3,16 @@
 `fractalnoise` follows semantic versioning. Scripts are edited in place and git keeps the earlier versions. Up to v2.0.0, files in `validation/` and
 `release/` carried their own number (`_v001`, `_v002`, ...); entries for v2.0.0 and earlier use those names.
 
+## v2.1.1 -- 2026-12-23
+
+- New `installRelease.m`, attached to the release beside the toolbox file. It uninstalls earlier versions, installs the
+  new one and checks which copy MATLAB calls. Its tests are `release/testInstallRelease.m`; they need a separate MATLAB
+  setup, described there, so `runtests("tests")` does not include them.
+- The toolbox file now has the ID under which MATLAB File Exchange knows this toolbox. File Exchange refuses any other.
+  MATLAB sees the new ID as another toolbox, so if you installed v2.1.0 or earlier from GitHub, use `installRelease.m` or
+  uninstall the old version first. MATLAB can otherwise keep both and go on using the old one.
+- Nothing in `toolbox/` has changed.
+
 ## v2.1.0 -- 2026-12-23
 
 Four results change: `f0` when it is estimated from two or more channels, `sigmaEst` of `estimateIRASA`, its estimates from a series whose mean is not zero, and which samples `harmonicTemplate` returns with `Crop=false` or `EndAnchored=false`. Everything else a function returns is the same, apart from the new errors and warnings listed here.
